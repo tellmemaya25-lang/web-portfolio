@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Jeremiah Sabihon — Multimedia Creative and Developer portfolio." />
+  <title>Jeremiah Sabihon — Multimedia Creative and Developer</title>
+  <link rel="icon" type="image/png" href="./assets/icon_logo.png" />
+  <link
+    rel="preload"
+    href="./assets/fonts/inter-latin-wght-normal.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  />
+  <link rel="stylesheet" href="./css/styles.css?v=13" />
+</head>
+<body>
+  <!-- Subtle LCD RGB subpixel background texture (sits behind solid nav & cards) -->
+  <div class="bg-texture" aria-hidden="true"></div>
+
+  <!-- Top-left pill navigation -->
+  <header class="site-header">
+    <nav class="nav-pill" aria-label="Primary navigation">
+      <a href="#top" class="nav-brand" id="nav-brand" aria-label="Jeremiah Sabihon — Home">
+        <img
+          src="./assets/icon_logo.png"
+          alt=""
+          class="nav-brand__img"
+          width="60"
+          height="84"
+          draggable="false"
+        />
+      </a>
+
+      <ul class="nav-list">
+        <li>
+          <a href="#about" class="nav-link stagger-text" data-nav="about" data-text="About">
+            About
+          </a>
+        </li>
+        <li>
+          <a href="#works" class="nav-link stagger-text" data-nav="works" data-text="Works">
+            Works
+          </a>
+        </li>
+        <li>
+          <a href="#contact" class="nav-link stagger-text" data-nav="contact" data-text="Contact">
+            Contact
+          </a>
+        </li>
+      </ul>
+
+      <button
+        type="button"
+        class="theme-toggle"
+        id="theme-toggle"
+        aria-label="Switch to dark mode"
+        aria-pressed="false"
+      >
+        <svg
+          class="theme-icon theme-icon--moon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.85"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+        <svg
+          class="theme-icon theme-icon--sun"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.85"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main hero stage -->
+  <main class="hero" id="top">
+    <section class="hero-content" id="about" aria-labelledby="hero-heading">
+      <p class="hero-subtitle">Multimedia Creative and Developer</p>
+
+      <div class="hero-title-group">
+        <!-- Hand-drawn mascot perched above the "H" of JEREMIAH with independently animated bulb -->
+        <button
+          type="button"
+          class="hero-mascot"
+          id="hero-mascot"
+          aria-label="Toggle idea lightbulb"
+          aria-pressed="false"
+          title="Click for an idea"
+        >
+          <span class="mascot-stage" aria-hidden="true">
+            <img
+              src="./assets/Character.png"
+              alt=""
+              class="mascot-body"
+              width="359"
+              height="295"
+              draggable="false"
+            />
+            <span class="mascot-bulb-wrap">
+              <span class="mascot-bulb-glow"></span>
+              <img
+                src="./assets/bulb.png"
+                alt=""
+                class="mascot-bulb"
+                width="86"
+                height="84"
+                draggable="false"
+              />
+            </span>
+          </span>
+        </button>
+
+        <h1 class="hero-title" id="hero-heading" aria-label="Jeremiah Sabihon">
+          <span
+            class="hero-line hero-line--first stagger-text"
+            tabindex="0"
+            data-text="JEREMIAH"
+            data-stagger-kind="display"
+            data-stagger-line="first"
+          >JEREMIAH</span>
+          <span
+            class="hero-line hero-line--second stagger-text"
+            tabindex="0"
+            data-text="SABIHON"
+            data-stagger-kind="display"
+            data-stagger-line="second"
+            data-logo-o="true"
+          >SABIHON</span>
+        </h1>
+      </div>
+
+      <button type="button" class="cta-btn" id="contact-cta">
+        <span
+          class="cta-btn__label stagger-text"
+          data-text="Contact me"
+          data-stagger-kind="button"
+        >Contact me</span>
+      </button>
+    </section>
+
+    <!-- 6-card ascending stacked showcase -->
+    <section class="card-deck" id="works" aria-label="Selected works showcase">
+      <button type="button" class="deck-card deck-card--1" data-index="0" aria-label="Work slot 01" aria-pressed="false">
+        <span class="deck-card__index" aria-hidden="true">01</span>
+      </button>
+      <button type="button" class="deck-card deck-card--2" data-index="1" aria-label="Work slot 02" aria-pressed="false">
+        <span class="deck-card__index" aria-hidden="true">02</span>
+      </button>
+      <button type="button" class="deck-card deck-card--3" data-index="2" aria-label="Work slot 03" aria-pressed="false">
+        <span class="deck-card__index" aria-hidden="true">03</span>
+      </button>
+      <button type="button" class="deck-card deck-card--4" data-index="3" aria-label="Work slot 04" aria-pressed="false">
+        <span class="deck-card__index" aria-hidden="true">04</span>
+      </button>
+      <button type="button" class="deck-card deck-card--5" data-index="4" aria-label="Work slot 05" aria-pressed="false">
+        <span class="deck-card__index" aria-hidden="true">05</span>
+      </button>
+      <button type="button" class="deck-card deck-card--6" data-index="5" aria-label="Work slot 06" aria-pressed="false">
+        <span class="deck-card__index" aria-hidden="true">06</span>
+      </button>
+    </section>
+  </main>
+
+  <!-- Minimalist Contact dialog (hidden on initial load) -->
+  <div
+    class="contact-modal"
+    id="contact-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="contact-modal-title"
+    aria-hidden="true"
+    hidden
+  >
+    <div class="contact-modal__backdrop" data-close-modal></div>
+    <div class="contact-modal__panel">
+      <div class="contact-modal__header">
+        <h2 class="contact-modal__title" id="contact-modal-title">Get in touch</h2>
+        <button
+          type="button"
+          class="contact-modal__close"
+          id="contact-modal-close"
+          aria-label="Close contact dialog"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form class="contact-form" id="contact-form" novalidate>
+        <p class="contact-form__lead">
+          Say hello to Jeremiah Sabihon — drop a message below.
+        </p>
+
+        <div class="contact-form__field">
+          <label for="contact-name">Name</label>
+          <input
+            id="contact-name"
+            name="name"
+            type="text"
+            autocomplete="name"
+            placeholder="Your name"
+            minlength="2"
+            maxlength="80"
+            aria-describedby="contact-name-error"
+            aria-invalid="false"
+            required
+          />
+          <p class="contact-form__error" id="contact-name-error" aria-live="polite"></p>
+        </div>
+
+        <div class="contact-form__field">
+          <label for="contact-email">Email</label>
+          <input
+            id="contact-email"
+            name="email"
+            type="email"
+            inputmode="email"
+            autocomplete="email"
+            placeholder="you@example.com"
+            maxlength="254"
+            aria-describedby="contact-email-error"
+            aria-invalid="false"
+            required
+          />
+          <p class="contact-form__error" id="contact-email-error" aria-live="polite"></p>
+        </div>
+
+        <div class="contact-form__field">
+          <label for="contact-message">Message</label>
+          <textarea
+            id="contact-message"
+            name="message"
+            rows="4"
+            placeholder="Tell me about your project..."
+            minlength="10"
+            maxlength="2000"
+            aria-describedby="contact-message-error contact-message-count"
+            aria-invalid="false"
+            required
+          ></textarea>
+          <div class="contact-form__meta">
+            <p class="contact-form__error" id="contact-message-error" aria-live="polite"></p>
+            <span class="contact-form__count" id="contact-message-count" aria-live="off">0 / 2000</span>
+          </div>
+        </div>
+
+        <p class="contact-form__status" id="contact-form-status" role="status" aria-live="polite"></p>
+
+        <div class="contact-form__actions">
+          <button type="submit" class="cta-btn cta-btn--submit" id="contact-submit">
+            <span class="cta-btn__label stagger-text" data-text="Send message" data-stagger-kind="button">
+              Send message
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- GSAP 3.12.5 bundled locally with CDN fallback handled in main.js -->
+  <script src="./js/vendor/gsap.min.js" defer></script>
+  <script src="./js/main.js?v=6" defer></script>
+</body>
+</html>

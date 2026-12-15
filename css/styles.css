@@ -1,0 +1,964 @@
+/* ==========================================================================
+   Fonts — Self-hosted Inter Variable (matches Figma reference 1:1)
+   ========================================================================== */
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2-variations'),
+       url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ==========================================================================
+   Design Tokens — Light Mode (default, sampled from Light mode.png)
+   ========================================================================== */
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Surface & ink palette */
+  --bg-base: #f6f5f3;
+  --texture-image: url('../assets/texture.jpg');
+  --texture-repeat: repeat-x;
+  --texture-size: max(100vw, 1280px) 100%;
+  --texture-opacity: 0.032;
+  --texture-blend: multiply;
+  --texture-filter: saturate(1.1) contrast(1.08);
+
+  --nav-bg: #cedce9;
+  --nav-text: #757070;
+  --nav-icon: #757070;
+  --nav-text-active: #413e3e;
+  --nav-text-hover: #1a1717;
+
+  --ink: #1a1717;
+  --subtitle-color: #706a6a;
+  --muted: #706a6a;
+  --border-ink: #1a1a1a;
+
+  --accent: #f68e8e;
+  --accent-hover: #f27e7e;
+  --btn-text: #1a1717;
+  --btn-text-hover: #f5eeee;
+  --stagger-highlight: #e46c6c;
+  --o-logo-clone-shadow: rgba(246, 142, 142, 0.35);
+
+  --card-bg: #f5eeee;
+  --card-bg-hover: #f9f4f4;
+  --card-bg-active: #fcf9f9;
+  --card-border: #1a1a1a;
+  --card-shadow: 0 18px 36px rgba(26, 23, 23, 0.08);
+  --card-shadow-active: 0 24px 48px rgba(26, 23, 23, 0.13);
+
+  --modal-backdrop: rgba(26, 23, 23, 0.28);
+  --input-bg: #fbf8f8;
+  --logo-filter: none;
+  --artwork-filter: none;
+  --bulb-glow-rest: 0;
+  --bulb-glow-active: 1;
+  --focus-ring: #1a1717;
+  --error: #b83f3f;
+
+  /* Fluid proportional scale anchored to 3072×1458 (2.107:1) reference */
+  --nav-height: clamp(46px, min(3.58vw, 7.55svh), 64px);
+  --nav-pad-x: clamp(20px, 3.78vw, 66px);
+  --nav-gap: clamp(16px, 2.18vw, 38px);
+  --nav-radius: clamp(10px, 0.78vw, 15px);
+  --hero-display-size: clamp(2.85rem, min(6.42vw, 13.5svh), 7.8rem);
+  --hero-margin-left: clamp(22px, 4.07vw, 76px);
+  --hero-margin-right: clamp(22px, 3.84vw, 72px);
+  --stroke-w: clamp(1.1px, 0.1vw, 1.6px);
+  --card-radius: clamp(10px, 0.98vw, 16px);
+}
+
+/* ==========================================================================
+   Dark Mode Theme (sampled from Dark Mode.png, toggled via navbar button)
+   ========================================================================== */
+html[data-theme='dark'] {
+  --bg-base: #0d0b0b;
+  --texture-image: url('../assets/texture-dark.png');
+  --texture-repeat: repeat;
+  --texture-size: 10px 10px;
+  --texture-opacity: 0.082;
+  --texture-blend: screen;
+  --texture-filter: saturate(0.88) contrast(1.02);
+
+  --nav-bg: #323233;
+  --nav-text: #cdcbcb;
+  --nav-icon: #cdcbcb;
+  --nav-text-active: #f5eeee;
+  --nav-text-hover: #f5eeee;
+
+  --ink: #f5eeee;
+  --subtitle-color: #f5eeee;
+  --muted: #b8b5b5;
+  --border-ink: #f5eeee;
+
+  --accent: #f28b82;
+  --accent-hover: #dc6f66;
+  --btn-text: #f5eeee;
+  --btn-text-hover: #1a1717;
+  --stagger-highlight: #f28b82;
+  --o-logo-clone-shadow: rgba(242, 139, 130, 0.35);
+
+  --card-bg: #1c1c1d;
+  --card-bg-hover: #252526;
+  --card-bg-active: #2d2d2e;
+  --card-border: #f5eeee;
+  --card-shadow: 0 20px 42px rgba(0, 0, 0, 0.45);
+  --card-shadow-active: 0 28px 56px rgba(0, 0, 0, 0.6);
+
+  --modal-backdrop: rgba(8, 8, 10, 0.68);
+  --input-bg: #141415;
+  --logo-filter: brightness(1.04) sepia(0.05);
+  --artwork-filter: invert(0.96) sepia(0.05);
+  --bulb-glow-rest: 0;
+  --bulb-glow-active: 1;
+  --focus-ring: #f28b82;
+  --error: #f28b82;
+}
+
+/* ==========================================================================
+   Reset & Base
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  position: relative;
+  font-family: var(--font-sans);
+  background-color: var(--bg-base);
+  color: var(--ink);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+body.modal-open {
+  overflow: hidden;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+/* Subtle LCD RGB vertical pinstripe background texture */
+.bg-texture {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--texture-image);
+  background-repeat: var(--texture-repeat);
+  background-position: center;
+  background-size: var(--texture-size);
+  opacity: var(--texture-opacity);
+  mix-blend-mode: var(--texture-blend);
+  filter: var(--texture-filter);
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
+/* ==========================================================================
+   Top-Left Pill Header & Navigation
+   ========================================================================== */
+.site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.nav-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nav-gap);
+  height: var(--nav-height);
+  padding: 0 var(--nav-pad-x);
+  background-color: var(--nav-bg);
+  border-radius: 0 var(--nav-radius) var(--nav-radius) 0;
+  transition: background-color 0.35s ease;
+}
+
+.nav-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+.nav-brand__img {
+  height: clamp(32px, min(2.7vw, 5.7svh), 48px);
+  width: auto;
+  filter: var(--logo-filter);
+  transition: filter 0.35s ease;
+  will-change: transform;
+}
+
+.nav-list {
+  display: flex;
+  align-items: center;
+  gap: var(--nav-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-link {
+  font-size: clamp(0.75rem, min(0.77vw, 1.62svh), 0.94rem);
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+  color: var(--nav-text);
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 4px 0;
+  --stagger-clone-color: var(--nav-text-hover);
+  transition: color 0.25s ease;
+}
+
+.nav-link.is-active {
+  color: var(--nav-text-active);
+}
+
+.theme-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 -6px;
+  border-radius: 9999px;
+  color: var(--nav-icon);
+  flex-shrink: 0;
+  transition: color 0.25s ease, transform 0.2s ease;
+}
+
+.theme-toggle:hover {
+  color: var(--nav-text-hover);
+}
+
+.theme-toggle:active {
+  transform: scale(0.92);
+}
+
+.theme-icon {
+  position: absolute;
+  width: clamp(13px, 0.92vw, 16px);
+  height: clamp(13px, 0.92vw, 16px);
+  transition: opacity 0.28s ease, transform 0.35s ease;
+}
+
+.theme-icon--moon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.theme-icon--sun {
+  opacity: 0;
+  transform: rotate(-70deg) scale(0.6);
+}
+
+html[data-theme='dark'] .theme-icon--moon {
+  opacity: 0;
+  transform: rotate(70deg) scale(0.6);
+}
+
+html[data-theme='dark'] .theme-icon--sun {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+/* ==========================================================================
+   GSAP Dual-Layer Slot-Machine Stagger Text Effect
+   ========================================================================== */
+.stagger-text {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Vertical mask per character (keep letter-spacing: 0 so glyphs never clip horizontally) */
+.char-wrap {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  letter-spacing: 0;
+  vertical-align: top;
+}
+
+.char-original {
+  position: relative;
+  display: inline-block;
+  will-change: transform;
+}
+
+.char-clone {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: inline-block;
+  color: var(--stagger-clone-color, var(--stagger-highlight));
+  will-change: transform;
+  transition: color 0.25s ease;
+}
+
+/* ==========================================================================
+   Main Hero Stage
+   ========================================================================== */
+.hero {
+  position: relative;
+  z-index: 1;
+  min-height: 100svh;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 var(--hero-margin-right) clamp(32px, 8.92svh, 112px) var(--hero-margin-left);
+  gap: clamp(24px, 4vw, 64px);
+}
+
+/* Left Typography Column */
+.hero-content {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  /* Matches Light mode.png: CTA bottom sits ~24.8% from bottom (15.5svh above card baseline) */
+  margin-bottom: clamp(44px, 15.5svh, 176px);
+}
+
+.hero-subtitle {
+  align-self: flex-start;
+  margin: 0 0 clamp(14px, min(1.02vw, 2.15svh), 24px) 0;
+  font-size: clamp(0.74rem, min(0.81vw, 1.72svh), 1.0rem);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  color: var(--subtitle-color);
+  transition: color 0.35s ease;
+}
+
+.hero-title-group {
+  position: relative;
+  font-size: var(--hero-display-size);
+  line-height: 0.86;
+  /* Compensate for Inter uppercase left sidebearing so "J" aligns flush with subtitle */
+  margin-left: -0.038em;
+}
+
+.hero-title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 1em;
+  line-height: 0.86;
+  gap: 0.1em;
+  color: var(--ink);
+  transition: color 0.35s ease;
+}
+
+.hero-line {
+  display: inline-flex;
+  align-items: center;
+  line-height: 0.86;
+  text-transform: uppercase;
+  --stagger-clone-color: var(--stagger-highlight);
+  border-radius: 4px;
+}
+
+.hero-line--first {
+  font-weight: 700;
+}
+
+.hero-line--second {
+  font-weight: 400;
+}
+
+/* Tight Figma tracking (-6.8%) applied between masks so no glyph clips sideways */
+.hero-line--first .char-wrap:not(:last-child) {
+  margin-right: -0.068em;
+}
+
+.hero-line--second .char-wrap:not(:last-child) {
+  margin-right: -0.069em;
+}
+
+/* Embedded monogram logo inside the "O" of SABIHON (rolls cleanly with both layers) */
+.char-o-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.o-logo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(0.402em * 0.92);
+  height: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  filter: var(--logo-filter);
+  transition: filter 0.35s ease;
+}
+
+.char-clone .o-logo {
+  /* Crisp coral tint echo matching the hovered "O" stroke */
+  filter: var(--logo-filter) drop-shadow(0 0 1px var(--o-logo-clone-shadow));
+}
+
+/* Mascot perched above the "H" of JEREMIAH (exact 1:1 scale from 359×295 / 197em, lifted 1.75px) */
+.hero-mascot {
+  position: absolute;
+  top: calc(-1.178em - 1.75px);
+  right: -0.53em;
+  width: 1.8223em;
+  height: 1.4975em;
+  z-index: 4;
+  border-radius: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Inner container handles hover squash-and-stretch anchored to the top of "H" so button hit-target stays stationary */
+.mascot-stage {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 52% 84%;
+  pointer-events: none;
+}
+
+.hero-mascot:focus-visible {
+  outline-offset: -4px;
+}
+
+.mascot-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  /* Cleanly notches out the baked-in bulb so bulb.png animates independently with zero double lines */
+  clip-path: polygon(
+    0% 0%,
+    100% 0%,
+    100% 100%,
+    0% 100%,
+    0% 62.5%,
+    25% 62.5%,
+    31.5% 55.5%,
+    31.5% 28%,
+    0% 28%
+  );
+  filter: var(--artwork-filter);
+  transition: filter 0.35s ease;
+  pointer-events: none;
+}
+
+/* Exact alignment of bulb.png (86×84) at (29, 98) inside Character.png (359×295) */
+.mascot-bulb-wrap {
+  position: absolute;
+  left: 8.078%;
+  top: 33.22%;
+  width: 23.955%;
+  height: 28.475%;
+  transform-origin: 72% 80%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.mascot-bulb-glow {
+  position: absolute;
+  left: 16%;
+  top: 22%;
+  width: 68%;
+  height: 62%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 224, 102, 0.88) 0%,
+    rgba(255, 210, 76, 0.42) 48%,
+    rgba(255, 210, 76, 0) 76%
+  );
+  opacity: var(--bulb-glow-rest);
+  transform: scale(0.95);
+  transition: opacity 0.3s ease, transform 0.35s ease;
+  pointer-events: none;
+}
+
+.hero-mascot:hover .mascot-bulb-glow,
+.hero-mascot:focus-visible .mascot-bulb-glow,
+.hero-mascot.is-lit .mascot-bulb-glow {
+  opacity: var(--bulb-glow-active);
+  transform: scale(1.25);
+}
+
+.mascot-bulb {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  filter: var(--artwork-filter);
+  transition: filter 0.35s ease;
+}
+
+/* Contact CTA Pill Button */
+.cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: clamp(20px, min(2.38vw, 5.0svh), 48px);
+  /* Align right pill border flush with the visible ink right edge of "H" and "N" */
+  margin-right: calc(var(--hero-display-size) * 0.062);
+  height: clamp(32px, min(2.32vw, 4.9svh), 46px);
+  min-width: clamp(114px, 8.66vw, 168px);
+  padding: 0 clamp(18px, 1.45vw, 30px);
+  border-radius: 9999px;
+  background-color: var(--accent);
+  border: var(--stroke-w) solid var(--border-ink);
+  color: var(--btn-text);
+  font-size: clamp(0.78rem, min(1.03vw, 2.16svh), 1.24rem);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+  --stagger-clone-color: var(--btn-text-hover);
+  transition:
+    background-color 0.25s ease,
+    border-color 0.35s ease,
+    color 0.35s ease,
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.cta-btn:hover {
+  background-color: var(--accent-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--border-ink);
+}
+
+.cta-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 0 var(--border-ink);
+}
+
+.cta-btn__label {
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Right Column — 6-Card Ascending Stacked Showcase
+   Exact proportions from Light mode.png (stack x=1431..2954, h=992..1094)
+   ========================================================================== */
+.card-deck {
+  position: relative;
+  width: 49.58vw;
+  height: min(75.03svh, 45vw);
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+.deck-card {
+  position: absolute;
+  bottom: 0;
+  width: 25.94%;
+  background-color: var(--card-bg);
+  border: var(--stroke-w) solid var(--card-border);
+  border-radius: var(--card-radius);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: clamp(12px, 1.1vw, 20px);
+  transform-origin: center bottom;
+  will-change: transform;
+  transition: background-color 0.28s ease, border-color 0.35s ease, box-shadow 0.3s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.deck-card:hover,
+.deck-card:focus-visible {
+  background-color: var(--card-bg-hover);
+  box-shadow: var(--card-shadow);
+}
+
+.deck-card.is-selected {
+  background-color: var(--card-bg-active);
+  box-shadow: var(--card-shadow-active);
+}
+
+/* Exact ascending staircase heights & overlapping offsets */
+.deck-card--1 { left: 0%;      height: 90.68%; z-index: 1; }
+.deck-card--2 { left: 21.67%;  height: 92.87%; z-index: 2; }
+.deck-card--3 { left: 34.67%;  height: 94.52%; z-index: 3; }
+.deck-card--4 { left: 47.87%;  height: 96.44%; z-index: 4; }
+.deck-card--5 { left: 60.87%;  height: 98.08%; z-index: 5; }
+.deck-card--6 { left: 74.06%;  height: 100%;   z-index: 6; }
+
+/* Minimal index badge: invisible at rest so initial render matches Light mode.png cleanly */
+.deck-card__index {
+  font-size: clamp(0.7rem, 0.78vw, 0.85rem);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.24s ease, transform 0.24s ease, color 0.35s ease;
+  pointer-events: none;
+}
+
+.deck-card:hover .deck-card__index,
+.deck-card:focus-visible .deck-card__index,
+.deck-card.is-selected .deck-card__index {
+  opacity: 0.72;
+  transform: translateY(0);
+}
+
+/* ==========================================================================
+   Minimalist Contact Dialog
+   ========================================================================== */
+.contact-modal[hidden] {
+  display: none;
+}
+
+.contact-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.contact-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: var(--modal-backdrop);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.contact-modal__panel {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 440px);
+  max-height: calc(100svh - 40px);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--card-bg);
+  border: 1.5px solid var(--card-border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.2);
+}
+
+.contact-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 22px;
+  background-color: var(--nav-bg);
+  border-bottom: 1.5px solid var(--card-border);
+}
+
+.contact-modal__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.contact-modal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  color: var(--ink);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.contact-modal__close:hover {
+  background-color: rgba(26, 23, 23, 0.08);
+}
+
+html[data-theme='dark'] .contact-modal__close:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.contact-modal__close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.contact-form {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.contact-form__lead {
+  margin: 0 0 2px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.contact-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.contact-form__field label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.contact-form__field input,
+.contact-form__field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background-color: var(--input-bg);
+  border: 1.25px solid var(--card-border);
+  border-radius: 10px;
+  resize: vertical;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.contact-form__field input::placeholder,
+.contact-form__field textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.contact-form__field input.is-invalid,
+.contact-form__field textarea.is-invalid {
+  border-color: var(--error);
+}
+
+.contact-form__field input.is-invalid:focus-visible,
+.contact-form__field textarea.is-invalid:focus-visible {
+  outline-color: var(--error);
+}
+
+.contact-form__meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.contact-form__error {
+  margin: 0;
+  min-height: 0;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--error);
+}
+
+.contact-form__error:empty {
+  display: none;
+}
+
+.contact-form__meta .contact-form__error {
+  display: block;
+  flex: 1;
+}
+
+.contact-form__count {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.contact-form__count.is-over {
+  color: var(--error);
+}
+
+.contact-form__status {
+  margin: 0;
+  min-height: 1.1em;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.contact-form__status.is-error {
+  color: var(--error);
+}
+
+.contact-form__status.is-success {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.contact-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
+.cta-btn--submit {
+  margin-top: 0;
+  margin-right: 0;
+  height: 38px;
+  min-width: 146px;
+  padding: 0 22px;
+  font-size: 0.875rem;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints (Tablet & Mobile)
+   ========================================================================== */
+@media (max-width: 1080px) {
+  :root {
+    --hero-display-size: clamp(2.5rem, 6.2vw, 4.6rem);
+  }
+
+  .card-deck {
+    width: 47vw;
+    height: min(68svh, 52vw);
+  }
+}
+
+@media (max-width: 860px) {
+  :root {
+    --nav-height: 52px;
+    --nav-pad-x: 20px;
+    --nav-gap: 18px;
+    --hero-display-size: clamp(3.25rem, 13.8vw, 5.2rem);
+  }
+
+  .hero {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--nav-height) + clamp(36px, 8vw, 68px)) 20px 36px;
+    gap: clamp(36px, 6svh, 58px);
+    min-height: 100svh;
+  }
+
+  .hero-content {
+    margin-bottom: 0;
+    max-width: 100%;
+    /* Reserve balanced visual space for the mascot's waves overhanging the right of "H" */
+    padding-right: clamp(18px, 6vw, 36px);
+  }
+
+  .hero-subtitle {
+    margin-bottom: clamp(48px, 13.5vw, 76px);
+  }
+
+  .card-deck {
+    width: min(100%, 560px);
+    height: clamp(250px, 38svh, 380px);
+  }
+}
+
+@media (max-width: 460px) {
+  :root {
+    --nav-pad-x: 16px;
+    --nav-gap: 14px;
+    --hero-display-size: clamp(2.85rem, 15.2vw, 3.9rem);
+  }
+
+  .nav-pill {
+    max-width: calc(100vw - 12px);
+  }
+
+  .nav-brand__img {
+    height: 30px;
+  }
+
+  .nav-link {
+    font-size: 0.8rem;
+  }
+
+  .hero {
+    padding: calc(var(--nav-height) + 28px) 16px 28px;
+    gap: 32px;
+  }
+
+  .hero-content {
+    padding-right: clamp(16px, 5.5vw, 26px);
+  }
+
+  .hero-subtitle {
+    font-size: 0.78rem;
+    margin-bottom: clamp(50px, 14.5vw, 64px);
+  }
+
+  .cta-btn {
+    height: 36px;
+    min-width: 120px;
+    font-size: 0.85rem;
+    margin-top: 22px;
+  }
+
+  .card-deck {
+    height: clamp(260px, 38svh, 340px);
+  }
+}
+
+/* ==========================================================================
+   Reduced Motion Support
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,896 @@
+(() => {
+  'use strict';
+
+  /**
+   * Dual-layer GSAP staggered slot-machine text configuration
+   * (matches the reference hover effect parameters).
+   */
+  const STAGGER_CONFIG = {
+    stagger: 0.025,
+    duration: 0.4,
+    ease: 'power3.inOut',
+    from: 'start',
+  };
+
+  const LOGO_SRC = './assets/icon_logo.png';
+  const prefersReducedMotion = () =>
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const textTimelines = new Map();
+  let selectedCardIndex = -1;
+  let hoveredCardIndex = -1;
+  let lastFocusedBeforeModal = null;
+  let isMascotLit = false;
+
+  /**
+   * Creates a single glyph layer (original or clone).
+   * Preserves the embedded monogram logo inside the "O" of SABIHON on both layers.
+   */
+  function createGlyphLayer(className, displayChar, isLogoO) {
+    const layer = document.createElement('span');
+    layer.classList.add(className);
+
+    if (isLogoO) {
+      const inner = document.createElement('span');
+      inner.classList.add('char-o-inner');
+      inner.appendChild(document.createTextNode(displayChar));
+
+      const logo = document.createElement('img');
+      logo.classList.add('o-logo');
+      logo.src = LOGO_SRC;
+      logo.alt = '';
+      logo.setAttribute('aria-hidden', 'true');
+      logo.draggable = false;
+      inner.appendChild(logo);
+
+      layer.appendChild(inner);
+    } else {
+      layer.textContent = displayChar;
+    }
+
+    return layer;
+  }
+
+  /**
+   * Splits an element's text into dual-layer masked characters
+   * (.char-wrap > .char-original + .char-clone) and attaches a paused GSAP timeline.
+   */
+  function buildStaggerText(element) {
+    if (textTimelines.has(element)) {
+      textTimelines.get(element).kill();
+      textTimelines.delete(element);
+    }
+
+    const rawText = (element.dataset.text || element.textContent || '').trim();
+    if (!rawText) return null;
+
+    const embedLogoInO = element.dataset.logoO === 'true';
+    element.dataset.text = rawText;
+    element.setAttribute('aria-label', rawText);
+    element.textContent = '';
+
+    [...rawText].forEach((char) => {
+      const displayChar = char === ' ' ? '\u00A0' : char;
+      const isLogoO = embedLogoInO && char.toUpperCase() === 'O';
+
+      const wrap = document.createElement('span');
+      wrap.classList.add('char-wrap');
+      wrap.setAttribute('aria-hidden', 'true');
+      if (isLogoO) {
+        wrap.classList.add('char-wrap--o');
+      }
+
+      wrap.appendChild(createGlyphLayer('char-original', displayChar, isLogoO));
+      wrap.appendChild(createGlyphLayer('char-clone', displayChar, isLogoO));
+      element.appendChild(wrap);
+    });
+
+    const originals = element.querySelectorAll('.char-original');
+    const clones = element.querySelectorAll('.char-clone');
+
+    const duration = prefersReducedMotion() ? 0.01 : STAGGER_CONFIG.duration;
+    const each = prefersReducedMotion() ? 0 : STAGGER_CONFIG.stagger;
+
+    const tl = window.gsap.timeline({ paused: true });
+    tl.to(
+      originals,
+      {
+        yPercent: -100,
+        duration,
+        ease: STAGGER_CONFIG.ease,
+        stagger: { each, from: STAGGER_CONFIG.from },
+      },
+      0
+    ).to(
+      clones,
+      {
+        yPercent: -100,
+        duration,
+        ease: STAGGER_CONFIG.ease,
+        stagger: { each, from: STAGGER_CONFIG.from },
+      },
+      0
+    );
+
+    textTimelines.set(element, tl);
+    return tl;
+  }
+
+  /**
+   * Plays a staggered timeline forward once, then reverses if the trigger is no longer hovered.
+   */
+  function pulseStagger(element, trigger) {
+    const tl = textTimelines.get(element);
+    if (!tl) return;
+    const charCount = element.children.length || 1;
+    const totalMs = (STAGGER_CONFIG.duration + STAGGER_CONFIG.stagger * charCount) * 1000 + 200;
+
+    tl.play();
+    window.setTimeout(() => {
+      if (!trigger.matches(':hover')) {
+        tl.reverse();
+      }
+    }, totalMs);
+  }
+
+  /**
+   * Initializes all .stagger-text targets (nav links, JEREMIAH, SABIHON, CTA buttons).
+   */
+  function initStaggerText() {
+    const targets = document.querySelectorAll('.stagger-text');
+
+    targets.forEach((el) => {
+      buildStaggerText(el);
+
+      // For button labels, bind hover/focus on the enclosing button pill
+      const trigger = el.closest('.cta-btn') || el;
+
+      const play = () => {
+        const tl = textTimelines.get(el);
+        if (tl) tl.play();
+      };
+
+      const reverse = () => {
+        const tl = textTimelines.get(el);
+        if (tl) tl.reverse();
+      };
+
+      trigger.addEventListener('mouseenter', play);
+      trigger.addEventListener('mouseleave', reverse);
+      trigger.addEventListener('focus', () => {
+        if (trigger.matches(':focus-visible')) play();
+      });
+      trigger.addEventListener('blur', reverse);
+
+      // Touch/tap playback for non-nav display text lines
+      if (el.dataset.staggerKind === 'display') {
+        trigger.addEventListener('click', () => {
+          const tl = textTimelines.get(el);
+          if (!tl) return;
+          if (tl.progress() === 0 || tl.reversed()) {
+            pulseStagger(el, trigger);
+          } else {
+            tl.reverse();
+          }
+        });
+      }
+    });
+  }
+
+  /**
+   * Initializes the mascot perched on top of the "H" in JEREMIAH
+   * and its independently masked lightbulb (assets/bulb.png).
+   */
+  function initMascot() {
+    const mascot = document.getElementById('hero-mascot');
+    if (!mascot) return;
+
+    const stage = mascot.querySelector('.mascot-stage');
+    const bulbWrap = mascot.querySelector('.mascot-bulb-wrap');
+    let squishTl = null;
+
+    const squishMascot = () => {
+      if (!stage || prefersReducedMotion()) return;
+      if (squishTl) squishTl.kill();
+      window.gsap.killTweensOf(stage);
+      squishTl = window.gsap.timeline();
+      squishTl
+        .to(stage, { scaleX: 1.12, scaleY: 0.87, duration: 0.14, ease: 'power2.out' })
+        .to(stage, { scaleX: 0.94, scaleY: 1.07, duration: 0.17, ease: 'power2.inOut' })
+        .to(stage, { scaleX: 1, scaleY: 1, duration: 0.42, ease: 'elastic.out(1, 0.48)' });
+    };
+
+    const resetSquish = () => {
+      if (!stage || prefersReducedMotion()) return;
+      if (squishTl) {
+        squishTl.kill();
+        squishTl = null;
+      }
+      window.gsap.killTweensOf(stage);
+      window.gsap.to(stage, {
+        scaleX: 1,
+        scaleY: 1,
+        duration: 0.22,
+        ease: 'power2.out',
+      });
+    };
+
+    const popBulb = (active) => {
+      if (!bulbWrap || prefersReducedMotion()) return;
+      window.gsap.to(bulbWrap, {
+        scale: active ? 1.12 : 1,
+        rotation: active ? -8 : 0,
+        duration: active ? 0.36 : 0.28,
+        ease: active ? 'back.out(2.2)' : 'power2.out',
+        overwrite: 'auto',
+      });
+    };
+
+    const toggleIdea = (forceState) => {
+      isMascotLit = typeof forceState === 'boolean' ? forceState : !isMascotLit;
+      mascot.classList.toggle('is-lit', isMascotLit);
+      mascot.setAttribute('aria-pressed', String(isMascotLit));
+      popBulb(isMascotLit);
+    };
+
+    mascot.addEventListener('mouseenter', () => {
+      squishMascot();
+      popBulb(true);
+    });
+    mascot.addEventListener('mouseleave', () => {
+      resetSquish();
+      popBulb(isMascotLit);
+    });
+    mascot.addEventListener('focus', () => {
+      if (mascot.matches(':focus-visible')) {
+        squishMascot();
+        popBulb(true);
+      }
+    });
+    mascot.addEventListener('blur', () => {
+      resetSquish();
+      popBulb(isMascotLit);
+    });
+    mascot.addEventListener('click', () => toggleIdea());
+  }
+
+  /**
+   * Initializes the 6-card ascending stacked showcase on the right.
+   * Rest state stays 100% faithful to Light mode.png; hover peeks and fans
+   * neighbors gently; click locks/releases a focused card.
+   */
+  function initCardDeck() {
+    const deck = document.getElementById('works');
+    const cards = deck ? Array.from(deck.querySelectorAll('.deck-card')) : [];
+    if (!deck || cards.length === 0) {
+      return { reset: () => {}, ripple: () => {} };
+    }
+
+    const getRestZ = (idx) => idx + 1;
+
+    const layoutDeck = (activeIdx, isLocked) => {
+      const reduced = prefersReducedMotion();
+      const duration = reduced ? 0.01 : 0.42;
+      const isCompact = window.innerWidth <= 860;
+      const deckWidth = deck.getBoundingClientRect().width || 700;
+      const shiftUnit = Math.min(deckWidth * (isCompact ? 0.032 : 0.038), 32);
+
+      cards.forEach((card, idx) => {
+        const isSelected = idx === selectedCardIndex;
+        card.classList.toggle('is-selected', isSelected);
+        card.setAttribute('aria-pressed', String(isSelected));
+
+        if (activeIdx === -1) {
+          window.gsap.to(card, {
+            x: 0,
+            y: 0,
+            scale: 1,
+            zIndex: getRestZ(idx),
+            duration,
+            ease: 'power3.out',
+            overwrite: 'auto',
+          });
+          return;
+        }
+
+        let x = 0;
+        let y = 0;
+        let scale = 1;
+        let zIndex = getRestZ(idx);
+
+        if (idx === activeIdx) {
+          y = isLocked ? (isCompact ? -20 : -30) : isCompact ? -12 : -20;
+          scale = isLocked ? 1.022 : 1.008;
+          zIndex = isLocked ? 12 : getRestZ(idx);
+          // Slight gentle left nudge for frontmost card when selected so it breathes inside margin
+          if (isLocked && idx === cards.length - 1) x = -shiftUnit * 0.25;
+        } else if (idx > activeIdx) {
+          // Fan right-hand neighbors smoothly aside, damped so the last card stays inside viewport
+          const dist = idx - activeIdx;
+          const remaining = Math.max(cards.length - 1 - activeIdx, 1);
+          const factor = isLocked ? 1.15 : 0.72;
+          const maxRight = Math.min(window.innerWidth * 0.022, 22);
+          x = Math.min(shiftUnit * factor * (1 - (dist - 1) / (remaining + 1.5)), maxRight);
+          y = isLocked ? 4 : 0;
+        } else {
+          // Gently tuck left-hand neighbors slightly left for breathing room
+          const dist = activeIdx - idx;
+          const factor = isLocked ? 0.8 : 0.35;
+          x = -shiftUnit * factor * (1 / Math.sqrt(dist));
+          y = isLocked ? 4 : 0;
+        }
+
+        window.gsap.to(card, {
+          x,
+          y,
+          scale,
+          zIndex,
+          duration,
+          ease: 'power3.out',
+          overwrite: 'auto',
+        });
+      });
+    };
+
+    const syncDeck = () => {
+      if (selectedCardIndex !== -1) {
+        layoutDeck(selectedCardIndex, true);
+      } else if (hoveredCardIndex !== -1) {
+        layoutDeck(hoveredCardIndex, false);
+      } else {
+        layoutDeck(-1, false);
+      }
+    };
+
+    const reset = () => {
+      if (selectedCardIndex === -1 && hoveredCardIndex === -1) return;
+      selectedCardIndex = -1;
+      hoveredCardIndex = -1;
+      layoutDeck(-1, false);
+    };
+
+    const ripple = () => {
+      if (prefersReducedMotion()) return;
+      selectedCardIndex = -1;
+      hoveredCardIndex = -1;
+      cards.forEach((card, idx) => {
+        card.classList.remove('is-selected');
+        card.setAttribute('aria-pressed', 'false');
+        window.gsap.set(card, { zIndex: getRestZ(idx), x: 0, scale: 1 });
+      });
+      window.gsap.fromTo(
+        cards,
+        { y: 0 },
+        {
+          y: -18,
+          duration: 0.26,
+          ease: 'power2.out',
+          stagger: { each: 0.045, from: 'start' },
+          yoyo: true,
+          repeat: 1,
+          overwrite: 'auto',
+        }
+      );
+    };
+
+    cards.forEach((card, idx) => {
+      card.addEventListener('mouseenter', () => {
+        hoveredCardIndex = idx;
+        syncDeck();
+      });
+
+      card.addEventListener('mouseleave', () => {
+        if (hoveredCardIndex === idx) {
+          hoveredCardIndex = -1;
+          syncDeck();
+        }
+      });
+
+      card.addEventListener('focus', () => {
+        if (card.matches(':focus-visible')) {
+          hoveredCardIndex = idx;
+          syncDeck();
+        }
+      });
+
+      card.addEventListener('blur', () => {
+        if (hoveredCardIndex === idx) {
+          hoveredCardIndex = -1;
+          syncDeck();
+        }
+      });
+
+      card.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectedCardIndex = selectedCardIndex === idx ? -1 : idx;
+        syncDeck();
+      });
+    });
+
+    // Clicking outside the deck clears any locked card selection
+    document.addEventListener('click', (e) => {
+      if (selectedCardIndex !== -1 && !deck.contains(e.target)) {
+        selectedCardIndex = -1;
+        syncDeck();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (selectedCardIndex !== -1 || hoveredCardIndex !== -1) {
+        syncDeck();
+      }
+    });
+
+    return { reset, ripple };
+  }
+
+  /**
+   * Initializes the light/dark mode toggle button in the top-left navbar.
+   * Always starts in Light mode to match Light mode.png.
+   */
+  function initThemeToggle() {
+    const toggle = document.getElementById('theme-toggle');
+    if (!toggle) return;
+
+    const root = document.documentElement;
+    const applyTheme = (theme) => {
+      root.setAttribute('data-theme', theme);
+      const isDark = theme === 'dark';
+      toggle.setAttribute('aria-pressed', String(isDark));
+      toggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+
+    applyTheme('light');
+
+    toggle.addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+    });
+  }
+
+  /**
+   * Contact form validation and client-side defense-in-depth input guards.
+   *
+   * Note: This site is currently static with no backend or SQL database.
+   * Real SQL injection protection must always be enforced server-side using
+   * parameterized queries / prepared statements (e.g. Supabase client or RPC),
+   * since client-side checks can be bypassed.
+   */
+  const CONTACT_LIMITS = {
+    nameMin: 2,
+    nameMax: 80,
+    emailMax: 254,
+    emailLocalMax: 64,
+    messageMin: 10,
+    messageMax: 2000,
+  };
+
+  // Strip ASCII control characters (and optionally keep newlines/tabs for message body)
+  const CONTROL_CHARS_STRICT_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g;
+  const CONTROL_CHARS_MULTILINE_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g;
+
+  // Unicode letters with single spaces, hyphens, apostrophes, or periods (e.g. "O'Brien", "José", "Dr. Lee")
+  const NAME_ALLOWED_RE = /^[\p{L}](?:[\p{L}\s'.\u2019-]{0,78}[\p{L}.])?$/u;
+  const NAME_REPEAT_PUNCT_RE = /[.'\u2019-]{2,}/;
+
+  // Practical strict email allowlist (avoids quotes/semicolons while permitting '+' tags)
+  const EMAIL_ALLOWED_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/;
+  const EMAIL_TLD_RE = /\.[a-zA-Z]{2,}$/;
+
+  // High-precision SQL injection & dangerous HTML/script patterns (avoids blocking ordinary prose)
+  const UNSAFE_INPUT_PATTERNS = [
+    /(?:\/\*[\s\S]*?\*\/)|(?:['";)\]]\s*--)|(?:--\s*$)/m,
+    /;\s*(?:SELECT|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|REPLACE|MERGE|EXEC|EXECUTE|UNION|GRANT|REVOKE|DECLARE|SHUTDOWN)\b/i,
+    /\bUNION\s+(?:ALL\s+)?SELECT\b/i,
+    /\bSELECT\s+(?:DISTINCT\s+)?(?:\*|TOP\s+\d+|(?:[\d]+|[a-zA-Z_][\w$]*)(?:\s*\([^)]{0,40}\))?(?:\s*,\s*(?:[\d]+|[a-zA-Z_][\w$]*)(?:\s*\([^)]{0,40}\))?){0,15})\s+FROM\s+[`"\[]?[a-zA-Z_][\w$.]*[`"\]]?/i,
+    /\bINSERT\s+INTO\b/i,
+    /\bUPDATE\s+[`"\[]?[a-zA-Z_][\w.]*[`"\]]?\s+SET\b/i,
+    /\bDELETE\s+FROM\s+[`"\[]?(?!my\b|the\b|your\b|our\b|this\b|that\b)[a-zA-Z_][\w$.]*[`"\]]?/i,
+    /\b(?:DROP|ALTER|TRUNCATE|CREATE)\s+(?:TABLE|DATABASE|SCHEMA|VIEW|INDEX|USER|PROCEDURE|FUNCTION)\b/i,
+    /\b(?:xp_cmdshell|sp_executesql|into\s+(?:outfile|dumpfile)|load_file\s*\(|benchmark\s*\(|sleep\s*\(|pg_sleep\s*\(|waitfor\s+delay|information_schema|sys\.objects)\b/i,
+    /['"`]\s*\)?\s*(?:OR|AND)\s+(?:\(?['"`\d]|TRUE\b|FALSE\b)/i,
+    /\b(?:OR|AND)\s+(['"`]?)(\w+)\1\s*=\s*\1\2\1/i,
+    /['"`]\s*=\s*['"`]/,
+    /<\/?(?:script|iframe|object|embed|svg|style)\b/i,
+    /\bon[a-z]{3,}\s*=/i,
+  ];
+
+  function normalizeField(raw, multiline) {
+    const str = String(raw || '').normalize('NFC').replace(/\r\n?/g, '\n');
+    const cleaned = str.replace(multiline ? CONTROL_CHARS_MULTILINE_RE : CONTROL_CHARS_STRICT_RE, '');
+    return multiline ? cleaned.trim() : cleaned.replace(/\s+/g, ' ').trim();
+  }
+
+  function hasUnsafePattern(value) {
+    return UNSAFE_INPUT_PATTERNS.some((re) => re.test(value));
+  }
+
+  function validateContactField(fieldName, rawValue) {
+    if (/\u0000/.test(String(rawValue || ''))) {
+      return { ok: false, value: '', error: 'This field contains invalid characters.' };
+    }
+
+    if (fieldName === 'name') {
+      const value = normalizeField(rawValue, false);
+      if (!value) return { ok: false, value, error: 'Please enter your name.' };
+      if (value.length < CONTACT_LIMITS.nameMin) {
+        return { ok: false, value, error: `Name must be at least ${CONTACT_LIMITS.nameMin} characters.` };
+      }
+      if (value.length > CONTACT_LIMITS.nameMax) {
+        return { ok: false, value, error: `Name must be ${CONTACT_LIMITS.nameMax} characters or fewer.` };
+      }
+      if (!NAME_ALLOWED_RE.test(value) || NAME_REPEAT_PUNCT_RE.test(value)) {
+        return { ok: false, value, error: 'Name may only contain letters, spaces, hyphens, apostrophes, or periods.' };
+      }
+      if (hasUnsafePattern(value)) {
+        return { ok: false, value, error: 'Name contains disallowed characters or syntax.' };
+      }
+      return { ok: true, value, error: '' };
+    }
+
+    if (fieldName === 'email') {
+      const value = normalizeField(rawValue, false).toLowerCase();
+      if (!value) return { ok: false, value, error: 'Please enter your email address.' };
+      if (value.length > CONTACT_LIMITS.emailMax) {
+        return { ok: false, value, error: `Email must be ${CONTACT_LIMITS.emailMax} characters or fewer.` };
+      }
+      const [localPart = '', domainPart = ''] = value.split('@');
+      const hasBadLabel = domainPart.split('.').some((label) => label.startsWith('-') || label.endsWith('-'));
+      if (
+        !EMAIL_ALLOWED_RE.test(value) ||
+        !EMAIL_TLD_RE.test(domainPart) ||
+        hasBadLabel ||
+        localPart.length > CONTACT_LIMITS.emailLocalMax ||
+        localPart.startsWith('.') ||
+        localPart.endsWith('.') ||
+        value.includes('..')
+      ) {
+        return { ok: false, value, error: 'Please enter a valid email address.' };
+      }
+      if (hasUnsafePattern(value)) {
+        return { ok: false, value, error: 'Email contains disallowed characters or syntax.' };
+      }
+      return { ok: true, value, error: '' };
+    }
+
+    if (fieldName === 'message') {
+      const value = normalizeField(rawValue, true);
+      if (!value) return { ok: false, value, error: 'Please enter a message.' };
+      if (value.length < CONTACT_LIMITS.messageMin) {
+        return { ok: false, value, error: `Message must be at least ${CONTACT_LIMITS.messageMin} characters.` };
+      }
+      if (value.length > CONTACT_LIMITS.messageMax) {
+        return { ok: false, value, error: `Message must be ${CONTACT_LIMITS.messageMax} characters or fewer.` };
+      }
+      if (hasUnsafePattern(value)) {
+        return { ok: false, value, error: 'Message contains disallowed code or SQL-like syntax.' };
+      }
+      return { ok: true, value, error: '' };
+    }
+
+    return { ok: true, value: '', error: '' };
+  }
+
+  /**
+   * Initializes the minimalist Contact dialog with accessible focus handling and GSAP motion.
+   */
+  function initContactModal(onClose) {
+    const modal = document.getElementById('contact-modal');
+    const panel = modal ? modal.querySelector('.contact-modal__panel') : null;
+    const backdrop = modal ? modal.querySelector('.contact-modal__backdrop') : null;
+    const closeBtn = document.getElementById('contact-modal-close');
+    const form = document.getElementById('contact-form');
+    const status = document.getElementById('contact-form-status');
+    const nameInput = document.getElementById('contact-name');
+    const emailInput = document.getElementById('contact-email');
+    const messageInput = document.getElementById('contact-message');
+    const messageCount = document.getElementById('contact-message-count');
+
+    const fieldMap = {
+      name: { input: nameInput, errorEl: document.getElementById('contact-name-error') },
+      email: { input: emailInput, errorEl: document.getElementById('contact-email-error') },
+      message: { input: messageInput, errorEl: document.getElementById('contact-message-error') },
+    };
+
+    const setFieldError = (key, message) => {
+      const entry = fieldMap[key];
+      if (!entry || !entry.input) return;
+      const invalid = Boolean(message);
+      entry.input.classList.toggle('is-invalid', invalid);
+      entry.input.setAttribute('aria-invalid', String(invalid));
+      if (entry.errorEl) entry.errorEl.textContent = message || '';
+    };
+
+    const updateMessageCount = () => {
+      if (!messageInput || !messageCount) return;
+      const len = messageInput.value.length;
+      messageCount.textContent = `${len} / ${CONTACT_LIMITS.messageMax}`;
+      messageCount.classList.toggle('is-over', len > CONTACT_LIMITS.messageMax);
+    };
+
+    const clearValidation = () => {
+      Object.keys(fieldMap).forEach((key) => setFieldError(key, ''));
+      if (status) {
+        status.textContent = '';
+        status.className = 'contact-form__status';
+      }
+      updateMessageCount();
+    };
+
+    if (!modal || !panel || !backdrop) {
+      return { open: () => {}, close: () => {}, isOpen: () => false };
+    }
+
+    const isOpen = () => !modal.hidden;
+
+    const open = (triggerEl) => {
+      if (isOpen()) return;
+      lastFocusedBeforeModal = triggerEl || document.activeElement;
+      modal.hidden = false;
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+      clearValidation();
+
+      if (!prefersReducedMotion()) {
+        window.gsap.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.24, ease: 'power2.out' });
+        window.gsap.fromTo(
+          panel,
+          { opacity: 0, y: 18, scale: 0.97 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.34, ease: 'power3.out' }
+        );
+      }
+
+      window.setTimeout(() => {
+        if (nameInput) nameInput.focus();
+      }, 40);
+    };
+
+    const close = () => {
+      if (!isOpen()) return;
+      const finish = () => {
+        modal.hidden = true;
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('modal-open');
+        if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+          lastFocusedBeforeModal.focus();
+        }
+        lastFocusedBeforeModal = null;
+        if (typeof onClose === 'function') onClose();
+      };
+
+      if (prefersReducedMotion()) {
+        finish();
+        return;
+      }
+
+      window.gsap.to(backdrop, { opacity: 0, duration: 0.2, ease: 'power2.in' });
+      window.gsap.to(panel, {
+        opacity: 0,
+        y: 12,
+        scale: 0.97,
+        duration: 0.22,
+        ease: 'power2.in',
+        onComplete: finish,
+      });
+    };
+
+    backdrop.addEventListener('click', close);
+    if (closeBtn) closeBtn.addEventListener('click', close);
+
+    // Keep keyboard Tab focus trapped inside the open dialog
+    modal.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || !isOpen()) return;
+      const focusables = modal.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]'
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+
+    if (form && status) {
+      Object.entries(fieldMap).forEach(([key, entry]) => {
+        if (!entry.input) return;
+        entry.input.addEventListener('blur', () => {
+          if (entry.input.value.trim() !== '' || entry.input.classList.contains('is-invalid')) {
+            const res = validateContactField(key, entry.input.value);
+            setFieldError(key, res.error);
+          }
+        });
+        entry.input.addEventListener('input', () => {
+          if (key === 'message') updateMessageCount();
+          if (entry.input.classList.contains('is-invalid')) {
+            const res = validateContactField(key, entry.input.value);
+            setFieldError(key, res.error);
+          }
+          if (status.classList.contains('is-error') || status.classList.contains('is-success')) {
+            status.textContent = '';
+            status.className = 'contact-form__status';
+          }
+        });
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const results = {
+          name: validateContactField('name', nameInput?.value),
+          email: validateContactField('email', emailInput?.value),
+          message: validateContactField('message', messageInput?.value),
+        };
+
+        let firstInvalidInput = null;
+        Object.entries(results).forEach(([key, res]) => {
+          setFieldError(key, res.error);
+          if (!res.ok && !firstInvalidInput && fieldMap[key].input) {
+            firstInvalidInput = fieldMap[key].input;
+          }
+        });
+
+        if (firstInvalidInput) {
+          status.textContent = 'Please fix the highlighted fields above.';
+          status.className = 'contact-form__status is-error';
+          firstInvalidInput.focus();
+          return;
+        }
+
+        // Clean, immutable payload (always render via textContent, never innerHTML)
+        const payload = Object.freeze({
+          name: results.name.value,
+          email: results.email.value,
+          message: results.message.value,
+        });
+
+        form.reset();
+        clearValidation();
+        status.textContent = `Thanks, ${payload.name}! Your message was captured in this static preview.`;
+        status.className = 'contact-form__status is-success';
+      });
+    }
+
+    return { open, close, isOpen };
+  }
+
+  /**
+   * Wires navigation links, brand logo micro-motion, CTA pill, and Escape key handling.
+   */
+  function initNavigation(deck, modal) {
+    const navLinks = Array.from(document.querySelectorAll('.nav-link'));
+    const brand = document.getElementById('nav-brand');
+    const brandImg = brand ? brand.querySelector('.nav-brand__img') : null;
+    const contactCta = document.getElementById('contact-cta');
+    const firstLine = document.querySelector('.hero-line--first');
+    const secondLine = document.querySelector('.hero-line--second');
+
+    const setActiveNav = (key) => {
+      navLinks.forEach((link) => {
+        const active = link.dataset.nav === key;
+        link.classList.toggle('is-active', active);
+        if (active) {
+          link.setAttribute('aria-current', 'page');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
+    };
+
+    if (brand && brandImg) {
+      brand.addEventListener('mouseenter', () => {
+        if (prefersReducedMotion()) return;
+        window.gsap.to(brandImg, { rotation: -7, scale: 1.06, duration: 0.3, ease: 'back.out(2)' });
+      });
+      brand.addEventListener('mouseleave', () => {
+        if (prefersReducedMotion()) return;
+        window.gsap.to(brandImg, { rotation: 0, scale: 1, duration: 0.3, ease: 'power2.out' });
+      });
+      brand.addEventListener('click', (e) => {
+        e.preventDefault();
+        deck.reset();
+        setActiveNav(null);
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      });
+    }
+
+    navLinks.forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const key = link.dataset.nav;
+        pulseStagger(link, link);
+
+        if (key === 'about') {
+          setActiveNav(null);
+          deck.reset();
+          if (firstLine) pulseStagger(firstLine, firstLine);
+          if (secondLine) {
+            window.setTimeout(() => pulseStagger(secondLine, secondLine), 90);
+          }
+        } else if (key === 'works') {
+          setActiveNav(null);
+          deck.ripple();
+          const worksEl = document.getElementById('works');
+          if (worksEl && window.innerWidth <= 860) {
+            worksEl.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+          }
+        } else if (key === 'contact') {
+          setActiveNav('contact');
+          modal.open(link);
+        }
+      });
+    });
+
+    if (contactCta) {
+      contactCta.addEventListener('click', () => {
+        setActiveNav('contact');
+        modal.open(contactCta);
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (modal.isOpen()) {
+          modal.close();
+        } else {
+          deck.reset();
+        }
+      }
+    });
+    return { clearActive: () => setActiveNav(null) };
+  }
+
+  /**
+   * Boots the portfolio once DOM and GSAP are available.
+   */
+  function bootstrap() {
+    let navApi = null;
+    initMascot();
+    const deck = initCardDeck();
+    const modal = initContactModal(() => {
+      if (navApi) navApi.clearActive();
+    });
+    initStaggerText();
+    initThemeToggle();
+    navApi = initNavigation(deck, modal);
+  }
+
+  /**
+   * Ensures GSAP is ready (falls back to public CDNs if the local copy is unavailable).
+   */
+  function ensureGsapAndStart() {
+    if (typeof window.gsap !== 'undefined') {
+      bootstrap();
+      return;
+    }
+
+    const cdns = [
+      'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js',
+      'https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js',
+    ];
+
+    const loadNext = (index) => {
+      if (index >= cdns.length) {
+        console.error('Failed to load GSAP.');
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = cdns[index];
+      script.crossOrigin = 'anonymous';
+      script.onload = () => bootstrap();
+      script.onerror = () => loadNext(index + 1);
+      document.head.appendChild(script);
+    };
+
+    loadNext(0);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureGsapAndStart);
+  } else {
+    ensureGsapAndStart();
+  }
+})();
