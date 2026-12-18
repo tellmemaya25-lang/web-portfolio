@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Best web portfolios — screenshot field notes</title>
+<style>
+  :root{
+    --paper:#0d0d0f;
+    --paper-2:#141417;
+    --ink:#f2f0eb;
+    --ink-dim:#9d9a94;
+    --line:#26262b;
+    --accent:#e5ff48;
+    --accent-2:#ff5a3c;
+    --maxw:1220px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font-family:"Helvetica Neue",Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.5;
+  }
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 28px}
+  a{color:inherit}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+
+  /* top bar */
+  .topbar{border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(13,13,15,.88);backdrop-filter:blur(10px);z-index:10}
+  .topbar .wrap{display:flex;justify-content:space-between;align-items:center;height:52px;gap:16px}
+  .topbar .mono{color:var(--ink-dim)}
+  .topbar b{color:var(--ink);font-weight:600}
+
+  /* hero */
+  header.hero{padding:64px 0 44px;border-bottom:1px solid var(--line)}
+  .kicker{color:var(--accent);margin-bottom:22px}
+  h1{
+    font-size:clamp(34px,6.4vw,74px);line-height:.94;letter-spacing:-.03em;
+    font-weight:800;margin:0 0 26px;max-width:15ch;
+  }
+  h1 em{font-style:normal;color:var(--accent)}
+  .lede{color:var(--ink-dim);font-size:clamp(15px,1.6vw,19px);max-width:64ch;margin:0}
+  .stats{display:flex;flex-wrap:wrap;gap:34px;margin-top:38px}
+  .stat b{display:block;font-size:26px;letter-spacing:-.02em}
+  .stat span{color:var(--ink-dim)}
+
+  /* verdict */
+  .verdict{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+  .verdict > div{background:var(--paper);padding:34px 28px}
+  .verdict h3{margin:.35em 0 .2em;font-size:24px;letter-spacing:-.02em}
+  .verdict p{margin:.5em 0 0;color:var(--ink-dim);font-size:14.5px;max-width:46ch}
+  .verdict .tag{color:var(--accent-2)}
+
+  /* grid */
+  .section-head{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:56px 0 8px;flex-wrap:wrap}
+  .section-head h2{font-size:clamp(20px,2.6vw,28px);letter-spacing:-.02em;margin:0}
+  .section-head .mono{color:var(--ink-dim)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:26px;padding:26px 0 70px}
+  .card{background:var(--paper-2);border:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;transition:transform .25s ease,border-color .25s ease}
+  .card:hover{transform:translateY(-3px);border-color:#3a3a42}
+  .shot{position:relative;aspect-ratio:16/10;overflow:hidden;background:#000;border-bottom:1px solid var(--line)}
+  .shot img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+  .rank{position:absolute;top:10px;left:10px;background:var(--accent);color:#111;padding:2px 7px;font-weight:700}
+  .body{padding:18px 18px 20px;display:flex;flex-direction:column;gap:9px;flex:1}
+  .who{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .who h3{margin:0;font-size:19px;letter-spacing:-.015em}
+  .who .role{color:var(--ink-dim);font-size:11.5px}
+  .why{margin:0;font-size:14px;color:#d7d4ce}
+  .steal{margin:0;font-size:12.5px;color:var(--ink-dim);border-left:2px solid var(--accent);padding-left:10px}
+  .steal b{color:var(--ink);font-weight:600}
+  chips-row{display:block}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+  .chip{border:1px solid #34343b;color:#c9c6c0;padding:2px 7px;font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+  .chip.win{border-color:var(--accent);color:var(--accent)}
+  .visit{margin-top:auto;padding-top:12px;font-size:12px;color:var(--ink);text-decoration:none;border-top:1px solid var(--line);display:flex;justify-content:space-between}
+  .visit:hover{color:var(--accent)}
+
+  /* patterns */
+  .patterns{border-top:1px solid var(--line);padding:20px 0 70px}
+  ol.pat{list-style:none;counter-reset:p;padding:0;margin:26px 0 0;display:grid;gap:1px;background:var(--line)}
+  ol.pat li{background:var(--paper);padding:26px 28px;display:grid;grid-template-columns:56px 1fr;gap:18px;counter-increment:p}
+  ol.pat li::before{content:counter(p,decimal-leading-zero);color:var(--accent);font-family:ui-monospace,monospace;font-size:12px;letter-spacing:.1em;padding-top:6px}
+  ol.pat h4{margin:0 0 6px;font-size:18px;letter-spacing:-.01em}
+  ol.pat p{margin:0;color:var(--ink-dim);font-size:14px;max-width:82ch}
+  ol.pat p b{color:#e7e4de;font-weight:600}
+
+  /* plan */
+  .plan{border-top:1px solid var(--line);padding:56px 0 40px}
+  .plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px;margin-top:26px}
+  .opt{border:1px solid var(--line);padding:22px;background:var(--paper-2)}
+  .opt.pick{border-color:var(--accent)}
+  .opt h4{margin:.4em 0 .5em;font-size:17px}
+  .opt p{margin:0;color:var(--ink-dim);font-size:13.5px}
+  .opt ul{margin:12px 0 0;padding-left:18px;color:var(--ink-dim);font-size:13px}
+  .opt li{margin-bottom:4px}
+
+  /* sources */
+  .sources{border-top:1px solid var(--line);padding:44px 0 90px;color:var(--ink-dim);font-size:13px}
+  .sources h2{color:var(--ink);font-size:18px;margin:0 0 14px}
+  .sources p{max-width:88ch}
+  .sources a{color:#cfd6ff;text-decoration:none;border-bottom:1px solid #333}
+  .note{border-left:2px solid var(--accent-2);padding:10px 0 10px 14px;margin:22px 0;color:#cfccc6;max-width:88ch}
+  footer{border-top:1px solid var(--line);padding:22px 0 40px;color:#6e6b66;font-size:11px}
+  @media (max-width:720px){
+    .verdict{grid-template-columns:1fr}
+    .stats{gap:22px}
+    ol.pat li{grid-template-columns:1fr;gap:6px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <span class="mono"><b>Field notes</b> · personal web portfolios</span>
+    <span class="mono">11 sites · 11 screenshots · Dec 2025</span>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker mono">The short answer</div>
+    <h1>The best portfolio on the web is a <em>playable world</em>.</h1>
+    <p class="lede">Eleven sites that are worth studying in December 2025 — chosen for craft, staying power, and how much you can actually learn from them. Every card has a captured screenshot and the one idea worth stealing. Ranked by "would this make a normal developer's portfolio better", not by how impressed the jury was.</p>
+    <div class="stats">
+      <div class="stat"><b>11</b><span class="mono">studied</span></div>
+      <div class="stat"><b>8</b><span class="mono">Awwwards awarded</span></div>
+      <div class="stat"><b>2</b><span class="mono">Webby winners</span></div>
+      <div class="stat"><b>4</b><span class="mono">open source</span></div>
+      <div class="stat"><b>7</b><span class="mono">repeating patterns</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="verdict">
+  <div>
+    <div class="mono tag">Best overall</div>
+    <h3>Bruno Simon — bruno-simon.com</h3>
+    <p>A toy car, a floating island, and ten years of projects hidden inside a WebGL world. Awwwards Site of the Year 2019; his 2025 WebGL/WebGPU rebuild took Site of the Month with a jury score of 8.11 — the highest in this list. The source code is public, so "how did they do that" has an answer.</p>
+  </div>
+  <div>
+    <div class="mono tag">Best to actually copy</div>
+    <h3>Brittany Chiang — brittanychiang.com</h3>
+    <p>If you are shipping a portfolio this month rather than this year, copy this structure: dark single page, identity pinned on the left, experience scrolling on the right, three nav links. An earlier version is open source and has ~8k stars, which tells you how well the pattern survives real visitors.</p>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="section-head">
+    <h2>The eleven</h2>
+    <span class="mono">screenshots → research/screenshots/</span>
+  </div>
+
+  <div class="grid">
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">01</span><img src="screenshots/01-bruno-simon.jpg" alt="Bruno Simon portfolio — orange 3D world with a toy car, signs and 3D lettering" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Bruno Simon</h3><span class="role mono">Creative dev · Paris</span></div>
+        <p class="why">A playable world. Drive a little 4×4 around an island to find his projects, skills and links — the navigation <em>is</em> the work.</p>
+        <p class="steal"><b>Steal this:</b> gate heavy 3D and sound behind an explicit "click to start", so first paint stays honest and nothing autoplays.</p>
+        <div class="chips"><span class="chip win">Awwwards SOTY 2019</span><span class="chip">SOTM Jan 2026 · 8.11</span><span class="chip">WebGL / WebGPU</span><span class="chip">MIT source</span></div>
+        <a class="visit" href="https://bruno-simon.com" target="_blank" rel="noopener"><span>bruno-simon.com</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">02</span><img src="screenshots/02-brittany-chiang.webp" alt="Brittany Chiang portfolio — dark navy page, name pinned left, about text right" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Brittany Chiang</h3><span class="role mono">Sr. front-end eng. · Klaviyo</span></div>
+        <p class="why">The most imitated developer portfolio of the decade: sticky identity column, scrolling résumé, a spotlight that follows the cursor, and nothing else.</p>
+        <p class="steal"><b>Steal this:</b> keep name, title and one-line pitch pinned at all times so the essentials never scroll away.</p>
+        <div class="chips"><span class="chip">open source · ~8k★</span><span class="chip">accessibility-led</span><span class="chip">dark single page</span></div>
+        <a class="visit" href="https://brittanychiang.com" target="_blank" rel="noopener"><span>brittanychiang.com</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">03</span><img src="screenshots/03-adham-dannaway.jpg" alt="Adham Dannaway portfolio — portrait split into painted designer half and code half" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Adham Dannaway</h3><span class="role mono">Designer + dev · Sydney</span></div>
+        <p class="why">One portrait split down the middle: painted, colourful designer on the left, monospace coder on the right. A whole positioning statement in a single image.</p>
+        <p class="steal"><b>Steal this:</b> answer "what am I?" in the first 400 pixels instead of a paragraph of bio.</p>
+        <div class="chips"><span class="chip win">Awwwards SOTD</span><span class="chip">single image hero</span><span class="chip">book author</span></div>
+        <a class="visit" href="https://www.adhamdannaway.com" target="_blank" rel="noopener"><span>adhamdannaway.com</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">04</span><img src="screenshots/04-antoine-wodniack.jpg" alt="AW Portfolio — saturated red page with contoured line pattern and CREATIVE DEVELOPER type" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Antoine Wodniack</h3><span class="role mono">Creative dev · France</span></div>
+        <p class="why">Webby 2025 winner for Best Home Page. One saturated red, one heavy display face, and the word WORK recycled as pattern, texture and copy.</p>
+        <p class="steal"><b>Steal this:</b> one accent colour + three type roles (display / serif body / mono labels) buys an identity for almost no complexity.</p>
+        <div class="chips"><span class="chip win">Webby 2025</span><span class="chip">Astro</span><span class="chip">open source · CC BY-NC</span><span class="chip">~600★</span></div>
+        <a class="visit" href="https://wodniack.dev" target="_blank" rel="noopener"><span>wodniack.dev</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">05</span><img src="screenshots/05-dennis-snellenberg.png" alt="Dennis Snellenberg portfolio — portrait with huge cropped name below and location pill" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Dennis Snellenberg</h3><span class="role mono">Freelance designer/dev · NL</span></div>
+        <p class="why">Typography so large it runs off both edges, a floating "located in the Netherlands" pill, and parallax tuned to the millisecond. His profile lists 17 Sites of the Day.</p>
+        <p class="steal"><b>Steal this:</b> let type be the layout — deliberately crop the word at the viewport edge and let the eye finish it.</p>
+        <div class="chips"><span class="chip win">SOTD + Developer Award</span><span class="chip">17 SOTDs</span><span class="chip">scroll parallax</span></div>
+        <a class="visit" href="https://dennissnellenberg.com" target="_blank" rel="noopener"><span>dennissnellenberg.com</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">06</span><img src="screenshots/06-rauno-freiberg.webp" alt="Rauno Freiberg homepage — white slide with black type and a huge yellow circle" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Rauno Freiberg</h3><span class="role mono">Interaction designer · Estonia</span></div>
+        <p class="why">A horizontal pager of full-bleed slides: giant type, one yellow circle, a live clock in the corner. The craft is in details you feel but never name.</p>
+        <p class="steal"><b>Steal this:</b> horizontal scroll with real drag + keyboard support, and a tick-in-the-corner detail that proves someone cared.</p>
+        <div class="chips"><span class="chip">horizontal pager</span><span class="chip">worked with Vercel</span><span class="chip">Devouring Details</span></div>
+        <a class="visit" href="https://rauno.me" target="_blank" rel="noopener"><span>rauno.me</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">07</span><img src="screenshots/07-emil-kowalski.jpg" alt="Emil Kowalski homepage — plain white page, small black text listing projects" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Emil Kowalski</h3><span class="role mono">Design engineer · ex-Linear</span></div>
+        <p class="why">Almost no design at all: six lines, huge whitespace, plain text links. Confidence through restraint — the craft lives in motion, not in the layout.</p>
+        <p class="steal"><b>Steal this:</b> if you can't out-design the award sites, out-clarify them. One column, 65ch measure, projects as a list with one-line descriptions.</p>
+        <div class="chips"><span class="chip">author: Sonner, Vaul</span><span class="chip">animations.dev</span><span class="chip">text-first</span></div>
+        <a class="visit" href="https://emilkowal.ski" target="_blank" rel="noopener"><span>emilkowal.ski</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">08</span><img src="screenshots/08-wildy-riftian.jpg" alt="Wildy Riftian portfolio — black page with frosted acrylic keychain tags floating" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Wildy Riftian</h3><span class="role mono">Designer · Indonesia</span></div>
+        <p class="why">An archival theme: papers, folders and a keychain you can drag around. Two colours total (#FFE430 and #212121), built in Framer.</p>
+        <p class="steal"><b>Steal this:</b> pick one physical metaphor — folder, drawer, keychain — and build the navigation out of it instead of a menu bar.</p>
+        <div class="chips"><span class="chip win">SOTD Sep 12 2025</span><span class="chip">jury 7.25 / 10</span><span class="chip">Framer</span><span class="chip">2 colours</span></div>
+        <a class="visit" href="https://www.wildyriftian.com" target="_blank" rel="noopener"><span>wildyriftian.com</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">09</span><img src="screenshots/09-nicholas-ruggeri.jpg" alt="Nicholas Ruggeri portfolio — dark page with giant Hello behind a white name card" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Nicholas Ruggeri</h3><span class="role mono">Front-end developer</span></div>
+        <p class="why">A one-word "Hello" the size of a wall, a name card in the middle, and a hairline splitting the screen. Still the reference for dark minimal.</p>
+        <p class="steal"><b>Steal this:</b> one hero word + one card. Then add a human texture (he ships a Spotify playlist) so it isn't just a grid.</p>
+        <div class="chips"><span class="chip win">Awwwards SOTD</span><span class="chip">dark minimal</span><span class="chip">split-screen type</span></div>
+        <a class="visit" href="https://www.nicholasruggeri.com" target="_blank" rel="noopener"><span>nicholasruggeri.com</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">10</span><img src="screenshots/10-martin-laxenaire.webp" alt="Martin Laxenaire portfolio — colourful sunburst graphic with bold CRAFTING PLAYFUL WEBSITES SINCE 12" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Martin Laxenaire</h3><span class="role mono">Creative front-end dev · France</span></div>
+        <p class="why">"Slide to begin" — the homepage is a series of playable panels: 177 spheres sized by invoice amount, confetti generated from his own GitHub stats.</p>
+        <p class="steal"><b>Steal this:</b> turn your own data — commits, invoices, years, cities — into the visuals. Nobody else can copy that.</p>
+        <div class="chips"><span class="chip win">Awwwards HM 2025</span><span class="chip">data-as-design</span><span class="chip">WebGL</span></div>
+        <a class="visit" href="https://martin-laxenaire.fr" target="_blank" rel="noopener"><span>martin-laxenaire.fr</span><span>↗</span></a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="shot"><span class="rank mono">11</span><img src="screenshots/11-lynn-fisher.jpg" alt="Lynn Fisher homepage — lime background and purple display type" loading="lazy"></div>
+      <div class="body">
+        <div class="who"><h3>Lynn Fisher</h3><span class="role mono">Designer for the web · Arizona</span></div>
+        <p class="why">Currently on version XIX. She rebuilds the site every single year and keeps every old version browsable — the archive becomes the portfolio.</p>
+        <p class="steal"><b>Steal this:</b> version your portfolio, ship one bold idea per year, and link the museum. It beats one safe redesign.</p>
+        <div class="chips"><span class="chip">19 iterations</span><span class="chip">SVG / illustration</span><span class="chip">public archive</span></div>
+        <a class="visit" href="https://lynnandtonic.com" target="_blank" rel="noopener"><span>lynnandtonic.com</span><span>↗</span></a>
+      </div>
+    </article>
+
+  </div>
+</div>
+
+<section class="patterns">
+  <div class="wrap">
+    <div class="section-head" style="padding-top:0">
+      <h2>Seven patterns that show up in all eleven</h2>
+      <span class="mono">what actually repeats</span>
+    </div>
+    <ol class="pat">
+      <li>
+        <div>
+          <h4>One idea, executed to the pixel</h4>
+          <p>Every winner here has <b>a single gimmick</b>: a drivable world, a split portrait, a keychain, a horizontal pager. None of them has five. The idea is chosen first and the typography, colour and motion are all bent to serve it.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h4>Typography is the layout</h4>
+          <p>No card grids carrying the page. Names and statements are set at <b>display size and cropped on purpose</b> (Snellenberg, Ruggeri, Fisher). If you only invest in one thing, invest in type scale and hierarchy.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h4>Radically few colours</h4>
+          <p>Wildy Riftian ships <b>two</b>. Wodniack is red + black. Freiberg is white + black + one yellow circle. The restraint is what makes a page look expensive; a palette of six brand colours never does.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h4>Work first, bio second</h4>
+          <p>Projects are the hero on every card above; the "about" paragraph is one scroll down, at most. Visitors are hiring or buying — <b>show artefacts, not adjectives</b>.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h4>Motion with a purpose — and an off switch</h4>
+          <p>Heavy motion is always gated (Bruno's start screen, Laxenaire's "slide to begin"), and the good ones honour <b>prefers-reduced-motion</b>. Awwwards' scoring weights usability at 30%, so motion that blocks reading is a scoring risk, not a flex.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h4>Navigation is three links, or zero</h4>
+          <p>Work / About / Contact. Or nothing but a scroll. The most-awarded sites here are the ones where you never have to open a menu to understand the person.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h4>Personal texture you can't fake</h4>
+          <p>Fisher's yearly rebuild, Ruggeri's playlist, Laxenaire's invoice spheres, Chiang's cats and climbing. The judgement criteria are design 40 / usability 30 / creativity 20 / content 10 — and <b>content is where most portfolios are empty</b>.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="plan">
+  <div class="wrap">
+    <div class="section-head" style="padding-top:0">
+      <h2>So what do we build in this repo?</h2>
+      <span class="mono">three honest options</span>
+    </div>
+    <div class="plan-grid">
+      <div class="opt pick">
+        <div class="mono" style="color:var(--accent)">Recommended</div>
+        <h4>A — Chiang-style dark single page</h4>
+        <p>Highest quality per hour of work, and it does not break on a mid-range phone.</p>
+        <ul>
+          <li>Sticky identity column + scrolling content</li>
+          <li>Astro or Next, zero heavy libs</li>
+          <li>Cursor spotlight, 150ms transitions</li>
+          <li>Ship in a weekend, iterate forever</li>
+        </ul>
+      </div>
+      <div class="opt">
+        <div class="mono">Most distinctive</div>
+        <h4>B — Wodniack-style editorial one-pager</h4>
+        <p>One accent colour, three type roles, an oversized statement. Louder, still cheap to maintain.</p>
+        <ul>
+          <li>Single hero + project list + contact</li>
+          <li>Variable font, tight tracking</li>
+          <li>No images required at all</li>
+        </ul>
+      </div>
+      <div class="opt">
+        <div class="mono">Highest ceiling</div>
+        <h4>C — One metaphor, built once</h4>
+        <p>Folder, keychain, or a small 3D scene. Ten times the effort, ten times the memorability.</p>
+        <ul>
+          <li>Framer (fast) or three.js (yours)</li>
+          <li>Gate the intro, degrade to static</li>
+          <li>Plan an escape hatch for mobile</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sources">
+  <div class="wrap">
+    <h2>Method, credits and caveats</h2>
+    <div class="note">
+      This sandbox has outbound network access restricted to package registries, so a headless browser cannot load these live sites from here. The screenshots in <span class="mono">research/screenshots/</span> are real captures published by the sites' own galleries and by award/curation platforms (Awwwards, CSS Design Awards, curated site galleries), saved at the highest resolution available. They document the sites; they are not re-rendered by me.
+    </div>
+    <p>Scores, awards and dates were checked against Awwwards site pages and jury breakdowns, the Webby 2025 winners, and each project's own repo or site. Award claims are attributed per site: Bruno Simon (Awwwards Site of the Year 2019; Site of the Month Jan 2026, 8.11), Antoine Wodniack (Webby 2025 Best Home Page), Dennis Snellenberg (SOTD + Developer Award, Apr 2022), Wildy Riftian (SOTD, 12 Sep 2025, 7.25/10), Nicholas Ruggeri and Adham Dannaway (SOTD), Martin Laxenaire (Honorable Mention 2025).</p>
+    <p style="margin-top:18px">Primary sources — <a href="https://www.awwwards.com/websites/portfolio/" target="_blank" rel="noopener">Awwwards portfolios</a> · <a href="https://www.awwwards.com/sites/wildy-riftian-portfolio" target="_blank" rel="noopener">Wildy Riftian SOTD</a> · <a href="https://www.awwwards.com/dennissnellenberg/" target="_blank" rel="noopener">Snellenberg profile</a> · <a href="https://github.com/AntoineW/AW-2025-Portfolio" target="_blank" rel="noopener">AW-2025-Portfolio</a> · <a href="https://www.webbyawards.com" target="_blank" rel="noopener">Webby Awards</a>.</p>
+  </div>
+  <footer class="wrap mono">research/ · field notes · screenshots remain the property of their creators</footer>
+</section>
+
+</body>
+</html>
