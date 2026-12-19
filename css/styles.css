@@ -895,7 +895,13 @@ html:active-view-transition *::after {
    the card is scaled to. */
 .deck-card__label {
   position: absolute;
-  top: 50%;
+  /* Lower third, not centred. The reference labels occupy roughly 66-84% of the
+     card height (measured centre ~77%; the sample is noisy because the poster's
+     own credit block sits lower in the same column). 75% puts a ~150px tall
+     vertical label squarely in the bottom third of a full-viewport strip, and it
+     lands on the darkest part of the overlay gradient — which helps, because the
+     label is z-index 2 and paints above that wash. */
+  top: 75%;
   left: 50%;
   z-index: 2;
   transform: translate(-50%, -50%) rotate(180deg);
