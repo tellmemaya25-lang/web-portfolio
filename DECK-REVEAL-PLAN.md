@@ -1,315 +1,190 @@
-# Deck reveal plan — expand the hovered strip without swapping images
+# Deck Reveal Plan
 
-Status: **M1 implemented** (see `css/styles.css` `[data-active="N"]` rules, `styles.css?v=38`).
-The 10% neighbour floor from §4 was chosen; `min visible collapsed strip = 10.00%`, `order
-violations 0/5`, `worst own travel 15.92%`, all asserted by `/tmp/verify_deck.py` (19 checks).
-M2 / M3 / M4 remain unimplemented — the tables above are kept for reference. Geometry only;
-the trigger work (`data-active`, static columns) shipped in `40a9a0b` / `9a9a4fc` / `fc48d8a`
-and was not re-opened.
+Parts A and B were the geometry questions. **Part C shipped the answer that beat them
+(a lightbox).** Part D is the research into presenting the five works themselves, and it
+found one real defect plus one cheap win.
 
-## 1. What "swapping" actually is
-
-Every model below was measured on the deck's own percentages (`left`/`width` of the five
-strips, as a % of the deck's 55.13vw box). *Travel* = how far a strip's centre moves from
-its resting place, i.e. how far its poster artwork slides sideways on screen. On the 1024
-artboard the deck is 564px wide, so **1% of travel = 5.6px**.
-
-The shipped table sends whichever strip is active to `left: 0`. That is not a squeeze, it
-is a relocation: the active strip crosses over every strip that was to its left, and the
-four survivors slide right to make room. So identity and position come apart, and the same
-screen coordinate shows a different project before and after the hover.
-
-| active | own centre travel | left-to-right order after | order violated? |
-|---|---|---|---|
-| 1 Poster design | 15.9% | 1 2 3 4 5 | no |
-| 2 Video editing | 3.6% | **2** 1 3 4 5 | **yes** |
-| 3 Photography | 23.1% | **3** 1 2 4 5 | **yes** |
-| 4 Mobile dev | 42.6% | **4** 1 2 3 5 | **yes** |
-| 5 Web design | **62.1%** (350px) | **5** 1 2 3 4 | **yes** |
-
-Four of five states break the sequence, and the other four strips travel up to 48.2%
-(272px) to the right. Strip 1 is the only state that keeps the order — nothing is to its
-left to cross — which is why the Figma artboard depicts exactly that one, and why it has
-looked correct only in that corner.
-
-A second, smaller contributor: `object-fit: cover` + `object-position: top center` shows
-17.3% of a poster's width at rest and 42.3% expanded. The crop is centre-anchored, so the
-poster's centre rides the box's centre. Travel therefore *is* the image swap; hold the
-centre and the reveal reads as the strip you pointed at opening up.
-
-## 2. Acceptance criteria
-
-1. The active strip is the only one revealed (colour, `filter: none`, no veil) — already true.
-2. Left-to-right identity order `1 2 3 4 5` holds in **every** state. (Today: 1 of 5.)
-3. No strip travels far enough to read as a different image at the same position.
-4. Neighbours stay on their own side of the deck; the leftmost and rightmost strips stay pinned to the deck's edges, so the silhouette never changes shape.
-5. Every collapsed strip keeps enough width to show its keyline, its label and some artwork.
-6. Unchanged standing rules: one seam keyline (`width = pitch + 1`), no daylight, no upward translation, overlay filter on all five at all times, text lower-third and centred, expanded width 53.84% where the deck allows it.
-
-## 3. Options
-
-### M1 — centre-anchored squeeze · **recommended**
-
-The active strip opens outward from its own resting centre, clamped inside the deck. The
-strips to its left compress within the space left of it, the strips to its right compress
-within the space right of it, and each group is anchored to its outer deck edge.
-
-| active | 1 | 2 | 3 | 4 | 5 | own travel |
-|---|---|---|---|---|---|---|
-| 1 | `[0.00, 53.84]` | `[52.84, 65.38]` | `[64.38, 76.92]` | `[75.92, 88.46]` | `[87.46,100.00]` | 15.9% |
-| 2 | `[0.00, 11.00]` | `[10.00, 63.84]` | `[62.84, 75.89]` | `[74.89, 87.95]` | `[86.95,100.00]` | 6.4% |
-| 3 | `[0.00, 12.54]` | `[11.54, 24.08]` | `[23.08, 76.92]` | `[75.92, 88.46]` | `[87.46,100.00]` | **0.0%** |
-| 4 | `[0.00, 13.05]` | `[12.05, 25.11]` | `[24.11, 37.16]` | `[36.16, 90.00]` | `[89.00,100.00]` | 6.4% |
-| 5 | `[0.00, 12.54]` | `[11.54, 24.08]` | `[23.08, 35.62]` | `[34.62, 47.16]` | `[46.16,100.00]` | 15.9% |
-
-- Order violations **0/5**. Own-centre travel **≤ 15.9%** (90px), and **0%** for the middle strip.
-- Worst travel of any strip 28.6%, and it belongs to a *neighbour* compressing right — that
-  is the unavoidable cost of a 53.84% reveal; the alternative is burying the neighbour.
-- Narrowest visible collapsed strip **10.0%** (the clamp), vs 11.6% today. Nothing disappears.
-- Card 1 always at `left: 0`, card 5 always ending at `left+width: 100` → the deck's outer
-  edges are pinned in all five states.
-- **The state the artboard draws is preserved**: active 1 gives siblings at
-  52.84 / 64.38 / 75.92 / 87.46 @ 12.54 wide against the shipped 52.96 / 64.47 / 75.98 /
-  87.50 @ 12.51 — a maximum difference of 0.12%, i.e. invisible. Only the four states the
-  artboard never drew change.
-
-### M2 — grow left in place, neighbours frozen *(the version undone in `cf6216c`)*
-
-Active keeps its resting right edge and reaches back to 53.84 wide; nobody else moves.
-Order violations **3/5** — a strip growing left still crosses the strips it grows over —
-and the narrowest visible collapsed strip is **0.0%**: activating strip 2 hides strip 1
-entirely. Lowest travel for the neighbours (0%) but it conceals artwork instead of
-compressing it, and the expanded strip sits in a different place for each strip, so it
-does not meet criteria 2 or 5. Listed for completeness because it was already tried.
-
-### M3 — no expansion, reveal only
-
-Geometry never moves: hover/focus only lifts the greyscale, adds the colour and bolds the
-label. **0% travel, 0 order violations**, trivially meets every "do not swap" reading, and
-it is the safest option. It abandons the expanded-to-53.84% motion in the artboard.
-
-### M4 — keep the shipped table
-
-Nothing changes; the swap stays. Only worth choosing if the relocation is actually wanted
-for strips 2–5 and the complaint was only about the flicker, which is already fixed.
-
-## 4. Implementation, for the chosen model
-
-1. **Rewrite the 25 `[data-active="N"]` rules** in `css/styles.css` (l.791–828) with the
-   chosen table. Structure is unchanged — the trigger plumbing exists, so **no JS edits**.
-   Active `left` becomes `0 / 10 / 23.08 / 36.16 / 46.16` instead of `0` five times.
-2. **Update the geometry comment** (l.766–790) so it states the invariant that now governs
-   the numbers — order preserved, outer edges pinned, centre travel ≤ 16% — rather than
-   "Figma x 461→765", which only describes the strip-1 state.
-3. **Leave alone**: rest table, `height: 100%` when active, seam convention `width = pitch + 1`
-   (still one keyline, 1% tucked under the neighbour to its right), the always-on overlay
-   `::after`, the veil excluding `.is-active`, label position, breakpoints.
-4. **Extend the gate** (`/tmp/verify_deck.py`, run against the *served* stylesheet) with the
-   four criteria, so this cannot regress silently:
-   - sorted-by-left identity order equals `1 2 3 4 5` in all five states;
-   - `card--1` left == 0 and `card--5` right == 100 in all five states;
-   - every collapsed strip's visible width (after the active card covers it) ≥ 10%;
-   - the active strip's own centre travel ≤ 16%, plus the existing fixed-point test (0/1000
-     oscillating positions), no-daylight seams, and `REST_EDGES == CSS rest lefts`.
-   A model that fails any of these cannot be committed.
-5. Bump `styles.css?v=37 → v38`, `node --check`, brace depth 0, curl the served bytes.
-6. **One commit**, message stating which criteria the numbers satisfy → `git revert` restores
-   the shipped table in a single step.
-
-## 5. Optional refinements, not included above
-
-- **`object-position` compensation.** Strips 1 and 5 still slide 15.9% because the deck edge
-  stops the frame from being centred. Two extra declarations per state could hold the
-  poster's centre at the strip's resting centre instead. Needs its own arithmetic gate before
-  shipping; proposed only if the residual slide reads wrong after M1 is live.
-- **Exact dash rhythm.** `border-style: dashed` cannot reproduce Figma's `[12,12]`
-  (`130:1046`); a `repeating-linear-gradient` keyline would. Separate change, separate commit.
-
-## 6. Honest limits
-
-No browser here: every number above is computed from the stylesheet, not rendered. The
-order-preservation and travel claims are arithmetic and safe; how M1 *feels* — five strips
-compressing around the pointer instead of one strip flying to the corner — still needs a
-look on the live preview, and strips 2 and 4 do push a neighbour to the 10% clamp, which is
-the tightest the design gets.
+> **Status.** A, B, C are done. D1 (caption contrast) **shipped** in `a64a955`. Everything
+> else in D is a **proposal, not applied** — awaiting a go-ahead.
 
 ---
 
-# PART B — Can the reveal show the image's full width?
+# Part A — the reveal model (shipped, `e512d6f`)
 
-Short answer: **strips 4 and 5 already do, on every viewport. Strips 1–3 do not, and cannot
-at the shipped frame** — the box is narrower in aspect than the art, so `cover` eats width.
-Closing it is possible, at a price that lands squarely on the 10% neighbour floor set in Part A.
+See git history for `DECK-REVEAL-PLAN.md` at `fe0e283`. Summary of what survives in the CSS:
 
-## B1. The rule
+* One active strip at a time, keyed to `.card-deck[data-active="N"]`; no `:hover`, no `:has()`.
+* 25 generated rules (`5 × 5`), the active rule carrying a `transition-delay: 0s` override
+  for the 50 ms neighbour-stagger tail that the hand-written table had.
+* Active reveal capped at **53.84%**, neighbours floored at **10.00%**, order violations **0/5**,
+  own-centre travel **15.92 / 6.42 / 0 / 6.42 / 15.92%** (old model: up to 62.1%).
 
-Under `object-fit: cover`, width is cropped iff the box is narrower in aspect than the art:
+# Part B — could the frame show the full width? (answered, rejected)
 
-```
-boxAspect = revealWidth% × deckWidth / deckHeight  ≥  artAspect   →   no width crop
-```
+`cover` crops width only when `revealW% × deckW / deckH < artAspect`. On desktop the box
+aspect is `0.2968 × A`, so a full 2:3 width needs **A ≥ 2.246** and the 600×1300 shots need
+**A ≥ 1.556** (they already show 100% of their width). Strips 1–3 show 79.2% of width on 16:9
+desktops, 71.2–72% on 16:10 laptops, 100%/98.2% at ≤860 — **the crop is caused by the deck
+being `100svh` tall, not by the frame.** Closing to 68% (16:9) drops a neighbour to 8.0%; 75.6%
+(1440×900) drops it to 6.1%. Both break the 10% floor.
 
-With the desktop deck (`55.13vw × 100svh`) and the shipped 53.84% frame, `boxAspect = 0.2968 × A`,
-where `A` is the viewport aspect. Solving for the art in the repo:
+# Part C — the lightbox (shipped, `f21d2da`)
 
-| art | files | aspect | needs viewport ≥ |
-|---|---|---|---|
-| 760×1140 | flicker, sungsong, gryffindor (strips 1–3) | 0.667 | **A ≥ 2.246** |
-| 600×1300 | daymark, ccs-pos (strips 4–5) | 0.462 | A ≥ 1.556 |
-
-No mainstream screen is 2.246:1 except 21:9 ultrawides, so **1–3 are cropped on essentially every
-desktop; 4–5 are not cropped anywhere** (1.556 sits below 16:9).
-
-## B2. Measured, breakpoint-aware
-
-`frac` = fraction of the poster's width visible inside the shipped 53.84% frame; `need` = frame
-width (% of deck) that first removes the crop.
-
-| viewport | band | deck px | strips 1–3 frac | need | strips 4–5 frac | need |
-|---|---|---|---|---|---|---|
-| 1280×720 · 1366×768 · 1536×864 · 1920×1080 · 2560×1440 | >1080 | 706–1411 × full | **79.2%** | **68.0%** | 100% ✓ | 47.1% |
-| 1440×900 · 1920×1200 (16:10) | >1080 | 794 × 900 | **71.2%** | **75.6%** | 100% ✓ | 52.3% |
-| 1512×982 · 1728×1117 (MacBook Pro, 16:10) | >1080 | 834–953 | ~72% | ~78% | 100% ✓ | ~53% |
-| 3440×1440 (21:9) | >1080 | 1896 × 1440 | **100% ✓** | 50.6% | 100% ✓ | 35.0% |
-| 900×1600 · 1024×1366 · 1080×1920 | 861–1080 | 423–508 × ~500 | 73.0% | 73.8% | 100% ✓ | 51.1% |
-| 768×1024 · 834×1112 | ≤860 | 560 × 380 | **100% ✓** | 45.2% | 100% ✓ | 31.3% |
-| 390×844 · 430×932 | ≤860 | 390–430 × ~330 | 98.2% | 54.8% | 100% ✓ | 38.0% |
-
-Worth stating plainly: **the crop is a side-effect of the desktop deck being `100svh` tall.** The
-≤1080 breakpoint shortens the deck to `min(68svh, 52vw)`, which is much closer to the posters'
-aspect, so tablets already show the full width at the same frame.
-
-## B3. Four ways to close the gap on strips 1–3
-
-**A — widen the frame, keep it full height.** `--reveal-w: max(53.84%, min(CAP, calc(var(--deck-h) * var(--img-r))))`
-
-| cap | 1920×1080 | 1440×900 | 1512×982 | sibling band |
-|---|---|---|---|---|
-| 53.84% (today) | 79.2% | 71.2% | ~72% | 11.5% = 122px |
-| 65% | 95.6% | 86.0% | 87% | 8.8% = 93px |
-| **68%** | **100%** | 90.0% | **86.6%** | 8.0% = 85px |
-| 75.6% | 100% | **100%** | 96% | 6.1% = 65px |
-
-Silhouette unchanged, one number to tune. But it only *reaches* 100% on 16:9; **16:10 laptops still
-crop**, and pushing the cap high enough for them makes the four slivers 6.1% (~50px) wide.
-
-**B — aspect-fit the revealed card.** `width: min(68%, calc(var(--deck-h) * var(--img-r)));
-height: auto; aspect-ratio: var(--img-r)` with `bottom: 0` kept, so the strip grows down-anchored
-and the box aspect equals the art's — **zero crop, zero letterbox, at every viewport, by construction.**
-
-| viewport | box | poster width shown | empty band above | siblings |
-|---|---|---|---|---|
-| 1920×1080 | 720×1080 | 720px (was 570) | 0px | 8.0% |
-| 1512×982 | 567×850 | 567px (was 449) | 132px (13.4%) | 8.0% |
-| 1440×900 | 540×810 | 540px | 90px (10.0%) | 8.0% |
-| 1024×1366 | 327×491 | 327px (was 259) | 42px (7.8%) | 8.0% |
-| 390×844 | 214×321 | 214px | 0px | 11.3% |
-
-It shows **more poster pixels than today at every size**, but the revealed strip stops short of the
-deck's top edge by up to 13.4%, so the five strips are no longer top-aligned — which is what the
-artboard draws, and it means animating `height`, contradicting the standing no-height-animation
-instruction. Explicit sign-off needed.
-
-**C — `object-fit: contain` on the active poster only.** Three lines, geometry untouched, 100% width
-guaranteed everywhere. Cost is a letterbox: 225px (20.9%) empty at 1920×1080, 309px (31.5%) at
-1512×982, filled by `--card-bg` under the maroon gradient. Also makes the art render *smaller* than
-the crop did — it reads as the image shrinking when it opens.
-
-**D — re-export the three 760×1140 posters to the reveal's aspect** (~0.53 → 604×1140). No CSS at
-all, and the only option that keeps both the full-bleed silhouette and 100% of the *new* art — but
-it permanently discards the posters' sides, and the strip is meant to tease a crop.
-
-## B4. If A or B is chosen, the table should become formulas
-
-Both need a viewport-derived width, which the 25 hard-coded rules cannot express. Proposal:
-add `--deck-h` (the deck's height, overridden at each breakpoint — this also removes the duplicated
-`min(68svh, 52vw)` literals) and `--img-r` per card, then replace the table with ~9 generic rules:
-
-```css
-.card-deck[data-active="1"], .card-deck[data-active="2"], .card-deck[data-active="3"] { --r: 0.6667; }
-.card-deck[data-active="4"], .card-deck[data-active="5"]                 { --r: 0.4615; }
-.card-deck[data-active] { --w: max(53.84%, min(68%, calc(var(--deck-h) * var(--r)))); }
-/* active card centres on its own rest centre, clamped inside the neighbours' floors:
-   left = clamp(10% * kL, var(--c) - var(--w)/2, 100% - var(--w) - 10% * kR)  */
-```
-
-Two traps to note: centring must **not** use `transform` (GSAP writes inline `x`/`scale` on every
-card, which would clobber it) — use `left` + `margin-left`, or `left: 50%` with `margin-inline:auto`.
-And per-card ratios mean the reveal is no longer one uniform width: strips 4–5 need only 47.1%, so
-`max(53.84%, …)` must stay in the formula or those two would open *narrower* than today.
-
-The gate extends accordingly: parse the formulas and evaluate them at the 16 viewports in §B2,
-asserting the Part A invariants (order, pinned edges, ≥floor neighbours, no daylight) plus the new
-one — `boxAspect ≥ --img-r`, i.e. zero width crop.
-
-## B5. Decisions needed
-
-1. Which guarantee: **B/C** are full width everywhere; **A** is full width only on 16:9 and 21:9;
-   **D** needs new artwork; and doing nothing leaves a 20.8% width crop on 16:9 desktops.
-2. If B: is an empty band of up to 13.4% above the revealed strip acceptable, and may I animate its
-   height? Both are standing-rule deviations, so I want them in writing before touching it.
+Second activation of an already-pinned strip opens `#poster-lightbox`. Measured effect:
+strips 1–3 poster **width** 79.2% → **100%**, strips 4–5 **height** 87.4% → **100%**, cost
+**0 added bytes** of artwork, 0 change to the deck geometry table. Conventions copied from the
+contact dialog (body-level node, `role="dialog"`, `aria-modal`, focus trap, GSAP entrance gated
+on `prefersReducedMotion()`, Escape precedence lightbox → modal → deck).
 
 ---
 
-# PART C — Resolved with a lightbox instead of a wider frame
+# Part D — how to present the five images better
 
-## C1. Why this beats A/B/C from Part B
+## D0. What the files actually are
 
-Part B ended on a forced choice: full width *or* the 10% neighbour floor. A lightbox removes the
-choice, because inside a dialog the image no longer competes with four siblings for a fixed-width
-deck. What that buys, measured:
+Everything below is measured from the assets or from the rendered page, not assumed.
 
-| | deck reveal today | lightbox |
+| # | file | px | aspect | what is in it | deck label |
+|---|---|---|---|---|---|
+| 1 | `flicker.jpg` | 760×1140 | 0.667 | film poster, "FLICKER", two faces, full billing block | Graphic design |
+| 2 | `sungsong.jpg` | 760×1140 | 0.667 | film key art, tagline, 4 billed cast, festival + production logos | **Video editing** |
+| 3 | `gryffindor.jpg` | 760×1140 | 0.667 | portrait/event poster, "Mr and Ms CCS Week" | Photography |
+| 4 | `daymark.jpg` | 600×1300 | 0.462 | **raw Android screenshot** of the Daymark habit app | Mobile development |
+| 5 | `ccs-pos.jpg` | 600×1300 | 0.462 | **raw Android screenshot** of a POS dashboard | **Web design** |
+
+Two of these are not design artefacts, they are screenshots of a phone. That distinction
+drives most of the recommendations.
+
+## D1. Fix first: the caption was invisible — **SHIPPED**
+
+Sampled from the rendered dialog: the blurred scrim under the caption reads `rgb(47, 40, 30)`,
+so `--ink #1a1717` composited to **1.22:1** and `--accent #9a3333` to **1.62:1** against it.
+WCAG AA asks 4.5:1; the project line was ~3× under the *minimum*, and ~13× under what the same
+colours achieve on a solid card. That is why the strip label was legible in the screenshot while
+the project name under it was not. `--ink` was never wrong — it was computed against `--bg-base`,
+and a dialog scrim over live photography is not `--bg-base`.
+
+The fix puts the caption **inside a solid `--card-bg` / `--card-border` panel**, mirroring
+`.contact-modal__panel`, so the ratio is deterministic in both themes rather than dependent on
+whatever happens to be behind the page:
+
+| pair | before (scrim) | after (panel) |
 |---|---|---|
-| poster width shown (16:9 desktop) | 79.2% | **100%** |
-| poster height shown (strips 4–5) | 87.4% | **100%** |
-| cost to the collapsed strips | — floor 10% | **none, geometry untouched** |
-| extra bytes on the wire | — | **0** (same already-decoded URL) |
-| artboard's 53.84% frame | — | **kept exactly** |
+| `--ink` on light panel | 1.22:1 | **15.56:1** |
+| `--accent` on light panel | 1.62:1 | **7.88:1** |
+| `--accent #f28b82` on dark panel | ~1.9:1 | **6.53:1** |
+| project line (0.82 opacity composite) | — | **9.25:1** |
 
-## C2. Interaction, chosen to be purely additive
+No text-shadow, no backdrop blur, no `color-mix` — all three would leave the number dependent
+on the page content underneath.
 
-**First** activation of a strip pins it open (unchanged — that is what makes the deck usable on
-touch, where there is no hover to preview with). **Second** activation of the already-pinned strip
-opens the poster. Nothing that a click used to do was removed, so this cannot regress the Part A
-geometry or the pin semantics `reset()`/`ripple()` depend on.
+## D2. The cheap win: the poster panel is leaving half the available detail on the table
 
-Escape unwinds one layer per press, outermost first: poster → contact form → pinned strip. The
-existing chain in `initNavigation()` already did modal-then-deck; the lightbox is simply prepended.
-Closing the poster releases the pin through `onClose`, so the deck is back at rest.
+The panel is `min(92vw, 520px)` less `2 × 12px` padding = **496 px of image width**, while the
+source is 760 px. The three posters are **width-bound** in the dialog, so they render at 0.653×
+native when the viewport has height to spare:
 
-`initCardDeck(onReveal)` and `initPosterLightbox(onClose)` are wired late-bound in `bootstrap()`
-to keep the two from depending on each other at construction time.
+| art | now (496 panel) | at a 616 panel | binding |
+|---|---|---|---|
+| flicker / sungsong / gryffindor | 496×744, 0.653× | **616×925, 0.811×** | width → **+56% area** |
+| daymark / ccs-pos | 429×930, 0.715× | 429×930, 0.715× | **height → unchanged** |
 
-## C3. Conventions deliberately copied from the contact dialog
+One line — `width: min(94vw, 640px)` — with `max-height` left exactly as it is. It is free
+because 616 < 760, so the posters gain **real pixels, not resampling**, and because the phone
+shots are height-bound they cannot get worse. The 520 cap came from `.contact-modal__panel`
+being a *form*; a dialog whose whole job is one image should size to the image. Worth checking
+against the theme toggle's own visual balance before shipping, since it is the most visible
+number in the change.
 
-`role="dialog"` + `aria-modal` + `aria-labelledby`, `hidden` attribute plus a scoped
-`.lightbox[hidden] { display: none }` (the generic `[hidden]` loses to `display: grid`),
-`z-index: 60`, `--modal-backdrop`, the `body.modal-open` scroll lock, focus restore to the trigger,
-and a GSAP entrance gated on `prefers-reduced-motion`. One modal language, not two.
+## D3. The strip crop is doing more damage than good — but the fix is per-file, not global
 
-Naming has one source of truth: the caption is the strip button's own `aria-label` split on the em
-dash — `Photography — Mr and Ms CCS Week, Gryffindor` → discipline + project. No duplicated strings
-in HTML or JS, so renaming a project stays a one-place edit.
+Simulated at the real rest window (233×979 at 1920×1080) in `docs/gallery-crop-comparison.png`.
+A 760×1140 poster displays at 653×979 under `cover`, so the strip shows **35.7% of the width**
+(`object-position: 50%` → poster x 32.2–67.8%). A 600×1300 shot displays at 452×979 → **51.6%**
+(x 24.2–75.8%).
 
-Alt text flips meaning between the two contexts, on purpose: inside a strip the poster is
-`alt=""` (the button is already labelled); in the dialog the image **is** the content, so it carries
-the label. `width`/`height` are copied from the strip's declared intrinsic size at open, so the
-panel never reflows mid-animation.
+What that produces today, read off the simulation:
 
-## C4. Limits of this approach
+| strip | what the visitor sees at rest | verdict |
+|---|---|---|
+| flicker | `LICKE` | the title is destroyed — and unfixable here, it spans the full poster width |
+| sungsong | `LD OF SURVIVAL, DECEPTION` / `NGSU` | tagline and title both cut mid-word |
+| gryffindor | face + `MS.` / `GR` / `KATE CA` | face survives (it is a portrait), text does not |
+| daymark | `ark` / `today count.` / `5 steps to go.` | mid-word, and illegible regardless (see below) |
+| ccs-pos | `y` / `Revenue ₱120.00` / `00` / partial `Food cost` | one card cut, one orphan digit |
 
-- **Panel is `min(92vw, 520px)`** — deliberately below the smallest source (600px wide), so the
-  poster is always downscaled, never resampled up. Going larger needs bigger masters: the five
-  files were optimised 12.9MB → 556KB at `-resize '760x1300>'`, and the originals are not in the
-  repo, so nothing above ~760px wide can be shown without a fresh export from Figma/the source PSDs.
-- **Second-click discovery.** A first-time visitor sees one click pin the strip and must click
-  again. Mitigated in the `role="status"` live region ("Photography expanded. Activate again for
-  the full poster."), but that is screen-reader-only. A visible hint on the pinned strip is the
-  obvious follow-up if it tests poorly — and note the HOVER ME callout already occupies that strip.
-- **Not a shared-element morph.** The poster jumps to the dialog rather than growing out of the
-  strip. Doing it properly means `view-transition-name` per card with the strip's own `<img>`
-  hidden during the transition — the API is already used for the theme toggle, so the pattern is
-  in the codebase, but it is a separate, riskier pass.
-- Still unverified in a browser: 73 static checks pass across the three gates, but the focus
-  order, the GSAP entrance and the caption split need one look on the live preview.
+Per-strip `object-position` was tested (30 / 50 / 46 / 25 / 88%). Results split honestly in two:
+
+* **`ccs-pos` at 88% is a clear win** — `Revenue ₱120.00`, `Food cost 22.2%`, `Made 0 / Sold 4 /
+  Left 44`, both line items. Big numerals survive a narrow window; this is the one crop worth
+  changing. **Recommend adopting.**
+* **`daymark` at 25% trades one truncation for another** (`h start, Jeremiah.` / `ake today cou`).
+  The strip is 17.9% of the screenshot's display width; the whole frame would need
+  `min(233/600, 979/1300) = 0.388×` to fit, turning a 14 px UI label into 5.4 px. **No crop
+  offset rescues a UI at that scale** — which is the argument for D4, not for a better `object-position`.
+* **`flicker` / `sungsong` / `gryffindor`: leave at 50%.** They are portraits-with-type; the face
+  is the right thing to lead with, the title is the lightbox's job, and shifting the window only
+  swaps which word is cut.
+
+## D4. The two screenshots are the actual problem
+
+Raw phone screenshots are the one presentation choice every portfolio source warns against:
+"Raw screenshots without any framing. Looks like you didn't try", and the fix is mechanical —
+**web work in a browser/MacBook frame, mobile in an iPhone/Android frame, one background style
+across all projects**, because "different backgrounds, different frames, different crops. Looks
+unprofessional" (screenhance). Two further findings from the same research thread apply directly:
+
+* **`ccs-pos` is labelled "Web design" but is unmistakably a phone app.** That is the single
+  clearest mislabel on the page, and it is the kind of thing a reviewer notices in seconds. Either
+  the label moves to Mobile/UI or the asset gets a desktop frame — as it stands the two contradict
+  each other.
+* **The screenshots are dirty.** `daymark` shows a status bar at 12:50 with **battery 53** and
+  notification icons; `ccs-pos` shows 3:21, **battery 46**, and unread-message badges. Both name a
+  real user ("Jeremiah"). Research guidance is to strip exactly this before capture, and to keep
+  to "one strong screen, not a collage" — the 4-item POS list proves nothing, while the KPI row
+  (`Revenue ₱120.00`, `Food cost 22.2%`) is the actual outcome and should be what is visible.
+  `Made 0` sitting next to `Sold 4` is a visible internal inconsistency in the data too.
+
+Suggested, in order of value per unit of work:
+1. Re-capture both inside a device frame on one shared background, at 2× the displayed size,
+   cropped to the one screen that carries the result (daymark's onboarding/momentum, the POS KPI row).
+2. Reframe `ccs-pos` as **Product / UI design** so label and asset agree.
+3. Until then, `object-position: 88%` on `ccs-pos` (D3) is a one-line improvement.
+
+## D5. Labels vs artefacts, and what the deck cannot do
+
+`sungsong` is billed as **Video editing**, but what the card shows is a **film poster** — a
+still cannot evidence motion work. Multiple sources converge on this: motion/GIF walkthroughs
+"evidence that you ship working software", and static images should be supplemented with video
+where the discipline is time-based (madegooddesigns, toptal). Same asymmetry as D4 in the other
+direction: the deck claims a discipline the artefact cannot prove. Options, cheapest first:
+a short silent loop of the edit as the strip's `src`; a play affordance on the strip that deep-links
+to a hosted clip; or relabel to "Film poster / key art", which is what is actually shown. Note that
+a looping strip would need pause/stop control to stay WCAG-conformant, and it costs bytes the
+760 px cap has no headroom for.
+
+## D6. Things deliberately not recommended
+
+* **Prev/next inside the lightbox.** Research consensus is that a 5-item gallery still earns
+  arrow-key navigation, a wrapped-at-the-ends pair of buttons and an `aria-live` "3 of 5" counter,
+  with the neighbouring image preloaded. But the deck is already the navigator — the strips are the
+  index, and clicking a strip is one move away. Adding a second navigation model on top of the deck
+  doubles the states `initNavigation` must unwind and invites focus bugs for ~zero discovery gain.
+* **Zoom/pan.** Capped by the source: 760 px native at a 616 px panel leaves under 1.2× headroom
+  before upscaling, well below the 4–8× zoom convention. Zoom is only defensible for genuinely
+  high-resolution media, and the `664f3ca` pass (12.9 MB → 556 KB) means **there is no higher tier
+  to load**; `convert -resize '1200x>'` returns byte-identical output.
+* **Shared-element morph.** `startViewTransition` is Chrome/Edge 111, Safari 18, FF 144 — a
+  cross-browser dependency for a nicety, and the deck's own reveal already animates.
+* **Widening the deck frame** — settled in B, rejected in C. The 53.84% cap and 10% neighbour floor
+  stay.
+
+## D7. Standing risks carried into D
+
+* `object-position` changes must be **strip-specific, not `.deck-card img`-wide** — the same
+  selector governs the active and collapsed states, and the reveal caps at 53.84%, so a single
+  global value changes what every state shows.
+* The strip's decoded URL is reused by the lightbox; any per-strip crop lives on the strip only,
+  so the dialog keeps showing the whole frame. No new tiers, so no `srcset`.
+* Both screenshots name a real person ("Jeremiah") in production UI. If that is not the visitor,
+  it is a live data disclosure and worth resolving before the site is public, independent of layout.
