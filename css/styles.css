@@ -30,6 +30,7 @@
      continuous mass. */
   --creed-bg: #000000;
   --creed-ink: #f5eeee;
+  --deck-label-ink: #f1efef;
   --texture-image: url('../assets/texture.jpg');
   --texture-repeat: repeat-x;
   --texture-size: max(100vw, 1280px) 100%;
@@ -95,6 +96,7 @@ html[data-theme='dark'] {
      seam straight through the bottom of the portrait. */
   --creed-bg: #000000;
   --creed-ink: #f5eeee;
+  --deck-label-ink: #f1efef;
   --texture-image: url('../assets/texture-dark.png');
   --texture-repeat: repeat;
   --texture-size: 10px 10px;
@@ -678,10 +680,9 @@ html:active-view-transition *::after {
   background-color: var(--card-bg);
   border: var(--stroke-w) solid var(--card-border);
   border-radius: var(--card-radius);
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  padding: clamp(12px, 1.1vw, 20px);
+  /* Children are absolutely positioned, so no flex box or padding needed. */
+  overflow: hidden;
+  padding: 0;
   transform-origin: center bottom;
   will-change: transform;
   transition: background-color 0.28s ease, border-color 0.35s ease, box-shadow 0.3s ease;
@@ -699,31 +700,65 @@ html:active-view-transition *::after {
   box-shadow: var(--card-shadow-active);
 }
 
-/* Exact ascending staircase heights & overlapping offsets */
+/* Ascending staircase for 5 slots. Outer footprint is unchanged from the 6-card
+   layout — first card still at left:0, last still ends at 100% — only the
+   intermediate steps widen, so the deck does not shift when a card is dropped. */
 .deck-card--1 { left: 0%;      height: 90.68%; z-index: 1; }
-.deck-card--2 { left: 21.67%;  height: 92.87%; z-index: 2; }
-.deck-card--3 { left: 34.67%;  height: 94.52%; z-index: 3; }
-.deck-card--4 { left: 47.87%;  height: 96.44%; z-index: 4; }
-.deck-card--5 { left: 60.87%;  height: 98.08%; z-index: 5; }
-.deck-card--6 { left: 74.06%;  height: 100%;   z-index: 6; }
+.deck-card--2 { left: 21.67%;  height: 93.01%; z-index: 2; }
+.deck-card--3 { left: 39.13%;  height: 95.34%; z-index: 3; }
+.deck-card--4 { left: 56.60%;  height: 97.67%; z-index: 4; }
+.deck-card--5 { left: 74.06%;  height: 100%;   z-index: 5; }
 
-/* Minimal index badge: invisible at rest so initial render matches Light mode.png cleanly */
-.deck-card__index {
-  font-size: clamp(0.7rem, 0.78vw, 0.85rem);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.24s ease, transform 0.24s ease, color 0.35s ease;
+/* Poster artwork fills the card. The design's strips are cropped frames of
+   much taller posters, so cover + top-anchor keeps the title block and faces
+   inside the visible band. */
+.deck-card__poster {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+/* Legibility scrim over the artwork, under the label. */
+.deck-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.04) 40%, rgba(0, 0, 0, 0.46) 100%);
   pointer-events: none;
 }
 
-.deck-card:hover .deck-card__index,
-.deck-card:focus-visible .deck-card__index,
-.deck-card.is-selected .deck-card__index {
-  opacity: 0.72;
-  transform: translateY(0);
+/* Vertical project strip. Figma spec: rotation -1.5606 rad (~-89.4deg),
+   Inter 12px uppercase, tracking 2.28, opacity .70, fill #f1efef. Written with
+   writing-mode rather than a bare rotate() so it stays centred whatever width
+   the card is scaled to. */
+.deck-card__label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%) rotate(180deg);
+  writing-mode: vertical-rl;
+  font-size: clamp(9px, 0.82vw, 12px);
+  font-weight: 500;
+  letter-spacing: 2.28px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--deck-label-ink);
+  opacity: 0.62;
+  transition: opacity 0.24s ease;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.deck-card:hover .deck-card__label,
+.deck-card:focus-visible .deck-card__label,
+.deck-card.is-selected .deck-card__label {
+  opacity: 0.95;
 }
 
 /* ==========================================================================

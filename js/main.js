@@ -255,7 +255,8 @@
   }
 
   /**
-   * Initializes the 6-card ascending stacked showcase on the right.
+   * Initializes the ascending stacked showcase on the right. Card count is read
+   * from the DOM (.deck-card), so adding or removing slots needs no change here.
    * Rest state stays 100% faithful to Light mode.png; hover peeks and fans
    * neighbors gently; click locks/releases a focused card.
    */

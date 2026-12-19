@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=20" />
+  <link rel="stylesheet" href="./css/styles.css?v=21" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -165,25 +165,31 @@
       </button>
     </section>
 
-    <!-- 6-card ascending stacked showcase -->
+    <!-- 5-card ascending stacked showcase. Card count follows Light mode v2
+         (1 expanded + 4 collapsed strips); labels use the project titles
+         printed on the artwork itself. -->
     <section class="card-deck" id="works" aria-label="Selected works showcase">
-      <button type="button" class="deck-card deck-card--1" data-index="0" aria-label="Work slot 01" aria-pressed="false">
-        <span class="deck-card__index" aria-hidden="true">01</span>
+      <button type="button" class="deck-card deck-card--1" data-index="0" aria-label="Mr and Ms CCS Week — poster design" aria-pressed="false">
+        <img class="deck-card__poster" src="./assets/works/gryffindor.jpg" alt="" width="760" height="1140" decoding="async" />
+        <span class="deck-card__label" aria-hidden="true">Mr &amp; Ms CCS Week</span>
       </button>
-      <button type="button" class="deck-card deck-card--2" data-index="1" aria-label="Work slot 02" aria-pressed="false">
-        <span class="deck-card__index" aria-hidden="true">02</span>
+      <button type="button" class="deck-card deck-card--2" data-index="1" aria-label="Sungsong — cinematography and editing" aria-pressed="false">
+        <img class="deck-card__poster" src="./assets/works/sungsong.jpg" alt="" width="760" height="1140" decoding="async" />
+        <span class="deck-card__label" aria-hidden="true">Sungsong</span>
       </button>
-      <button type="button" class="deck-card deck-card--3" data-index="2" aria-label="Work slot 03" aria-pressed="false">
-        <span class="deck-card__index" aria-hidden="true">03</span>
+      <button type="button" class="deck-card deck-card--3" data-index="2" aria-label="Flicker — editing and cinematography" aria-pressed="false">
+        <img class="deck-card__poster" src="./assets/works/flicker.jpg" alt="" width="760" height="1140" decoding="async" />
+        <span class="deck-card__label" aria-hidden="true">Flicker</span>
       </button>
-      <button type="button" class="deck-card deck-card--4" data-index="3" aria-label="Work slot 04" aria-pressed="false">
-        <span class="deck-card__index" aria-hidden="true">04</span>
+      <button type="button" class="deck-card deck-card--4" data-index="3" aria-label="Daymark — mobile task app" aria-pressed="false">
+        <img class="deck-card__poster" src="./assets/works/daymark.jpg" alt="" width="600" height="1300" decoding="async" loading="lazy" />
+        <span class="deck-card__label" aria-hidden="true">Daymark</span>
       </button>
-      <button type="button" class="deck-card deck-card--5" data-index="4" aria-label="Work slot 05" aria-pressed="false">
-        <span class="deck-card__index" aria-hidden="true">05</span>
-      </button>
-      <button type="button" class="deck-card deck-card--6" data-index="5" aria-label="Work slot 06" aria-pressed="false">
-        <span class="deck-card__index" aria-hidden="true">06</span>
+      <button type="button" class="deck-card deck-card--5" data-index="4" aria-label="CCS Week POS — mobile app" aria-pressed="false">
+        <img class="deck-card__poster" src="./assets/works/ccs-pos.jpg" alt="" width="600" height="1300" decoding="async" loading="lazy" />
+        <!-- TODO: this one has no product name on screen; label is descriptive
+             only, tell me the real name and I'll swap it. -->
+        <span class="deck-card__label" aria-hidden="true">CCS Week POS</span>
       </button>
     </section>
   </div>
