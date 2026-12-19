@@ -933,6 +933,34 @@ html:active-view-transition *::after {
   opacity: 0.95;
 }
 
+/* "HOVER ME" callout, placed on strip 3 (Photography) as in the resting
+   artboard. The supplied sticker art already carries its own tilt, so there is
+   deliberately no rotate() here — adding one would double it.
+   z-index 3 puts it above the poster (0), the maroon veil and overlay gradient
+   (1) and the label (2), because in the design the sticker reads as a physical
+   prop lying on top of the wash rather than part of the artwork.
+   It is a one-shot affordance: gone as soon as the deck is in play, which is
+   what both artboards show. */
+.deck-card__tag {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  z-index: 3;
+  width: 86%;
+  height: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.3s ease;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+}
+
+.card-deck:has(.deck-card:hover) .deck-card__tag,
+.card-deck.is-playing .deck-card__tag,
+.deck-card:focus-visible .deck-card__tag {
+  opacity: 0;
+}
+
 /* ==========================================================================
    Minimalist Contact Dialog
    ========================================================================== */
