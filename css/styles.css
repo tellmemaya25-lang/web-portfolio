@@ -691,13 +691,9 @@ html:active-view-transition *::after {
 
 .deck-card {
   position: absolute;
-  /* Both edges pinned, so every strip is exactly the deck's height — no vertical
-     stagger, at rest or on hover, as specified. Nothing animates vertically
-     any more, which is also why the card cannot appear to lift. */
-  top: 0;
   bottom: 0;
-  /* 88 Figma of a 564.6 deck = 15.59% at rest; the hovered strip grows to
-     53.84% via the :has() rules below. Neighbours keep this width. */
+  /* 88 Figma of a 564.6 deck = 15.59% at rest; layoutDeck() drives the
+     12.51% collapsed / 53.84% expanded widths once the deck is in play. */
   width: 15.59%;
   background-color: var(--card-bg);
   /* Dashed keyline, BLACK at rest — the deck is entirely monochrome until
@@ -709,14 +705,14 @@ html:active-view-transition *::after {
   /* Children are absolutely positioned, so no flex box or padding needed. */
   overflow: hidden;
   padding: 0;
-  transform-origin: center center;
-  will-change: left, width;
-  /* Geometry transitions live here, not in JS, so the expand cannot be lost if
-     the vendor bundle fails. Height is absent: the strips are pinned top and
-     bottom, so nothing animates vertically. cubic-bezier(0.33,1,0.68,1) is the
-     same ease the theme reveal uses. */
+  transform-origin: center bottom;
+  will-change: transform;
+  /* Geometry transitions live here, not in JS, so the expand/squeeze cannot be
+     lost if the vendor bundle fails. cubic-bezier(0.33,1,0.68,1) is the same
+     ease the theme reveal uses. */
   transition: background-color 0.28s ease, border-color 0.4s ease, box-shadow 0.3s ease,
-    left 0.5s cubic-bezier(0.33, 1, 0.68, 1), width 0.5s cubic-bezier(0.33, 1, 0.68, 1);
+    left 0.5s cubic-bezier(0.33, 1, 0.68, 1), width 0.5s cubic-bezier(0.33, 1, 0.68, 1),
+    height 0.5s cubic-bezier(0.33, 1, 0.68, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -746,38 +742,61 @@ html:active-view-transition *::after {
    53.84% at the deck origin while the other four squeeze to a 11.51% pitch at
    full height — is driven by layoutDeck() in main.js, because which slot each
    card lands in depends on which card is hovered. */
-.deck-card--1 { left: 9.56%;  z-index: 1; }
-.deck-card--2 { left: 27.98%; z-index: 2; }
-.deck-card--3 { left: 46.40%; z-index: 3; }
-.deck-card--4 { left: 64.82%; z-index: 4; }
-.deck-card--5 { left: 83.24%; z-index: 5; }
+.deck-card--1 { left: 9.56%; height: 90.68%; z-index: 1; }
+.deck-card--2 { left: 27.98%; height: 93.01%; z-index: 2; }
+.deck-card--3 { left: 46.40%; height: 95.34%; z-index: 3; }
+.deck-card--4 { left: 64.82%; height: 97.67%; z-index: 4; }
+.deck-card--5 { left: 83.24%; height: 100%;   z-index: 5; }
 
-/* --- Hovered state: grow LEFT, nothing else moves ------------------------
-   The hovered strip widens to the artboard's 53.84% (304/564.6, Figma x 461 ->
-   765) while holding its own resting RIGHT edge, so its left edge runs back
-   toward the start of the deck: hovering PHOTOGRAPHY takes it to left 8.16%,
-   which is where POSTER DESIGN sits. Strips whose right edge is too close to
-   the origin clamp at left 0 instead, so nothing ever clips.
+/* --- Hovered state: the strip expands LEFT into the deck's left frame ------
+   Figma: x 461 -> 765 of 1024, i.e. left 0% of the container at 53.84% wide.
+   Whichever strip is hovered takes that frame, so hovering PHOTOGRAPHY slides
+   it left to where POSTER DESIGN sits, and the strips it displaces re-form at
+   the artboard's 11.51% pitch on the right, keeping their order. All five drop
+   the vertical stagger and align to the deck's full height.
 
-   The other four strips are not touched at all — no re-slotting, no pitch
-   change. The expanded card simply layers over them (z-index 20).
+   Written per index because CSS cannot express "the n-th slot after removing
+   the hovered card". Geometry lives here rather than in JS so the interaction
+   survives a GSAP hiccup; main.js only drives stacking and the ripple. */
+.card-deck:has(.deck-card:hover) .deck-card,
+.card-deck:has(.deck-card.is-selected) .deck-card {
+  height: 100%;
+}
 
-   Per-index lefts are hardcoded because CSS cannot do max(0, right - width)
-   against a percentage it also owns; there are only five of them. */
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--1,
-.deck-card--1.is-active { left: 0; width: 53.84%; }
+/* hovered: POSTER DESIGN */
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--2,
-.deck-card--2.is-active { left: 0; width: 53.84%; }
+/* hovered: VIDEO EDITING */
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--3,
-.deck-card--3.is-active { left: 8.16%; width: 53.84%; }
+/* hovered: PHOTOGRAPHY */
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--4,
-.deck-card--4.is-active { left: 26.57%; width: 53.84%; }
+/* hovered: MOBILE DEV */
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--5,
-.deck-card--5.is-active { left: 44.99%; width: 53.84%; }
+/* hovered: WEB DESIGN */
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 87.50%; width: 12.51%; }
 
 /* Poster artwork fills the card. The design's strips are cropped frames of
    much taller posters, so cover + top-anchor keeps the title block and faces
@@ -815,6 +834,13 @@ html:active-view-transition *::after {
 .deck-card:focus-visible .deck-card__poster,
 .deck-card.is-selected .deck-card__poster {
   filter: none;
+}
+
+/* The expanded strip fills the frame with artwork; the label is dropped, as in
+   the artboard. Kept for keyboard focus so the card is still identifiable. */
+.deck-card:hover .deck-card__label,
+.deck-card.is-selected .deck-card__label {
+  opacity: 0;
 }
 
 /* Maroon veil over the collapsed strips. Measured mid-card colour #843f3a /
