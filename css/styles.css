@@ -979,7 +979,46 @@ html:active-view-transition *::after {
 
 .deck-card.is-active .deck-card__label,
 .deck-card.is-selected .deck-card__label {
-  opacity: 0.95;
+  /* Was 0.95 (brighter). Inverted on request: the revealed strip is 53.84% wide, so a
+     vertical discipline name sits dead centre over the poster's face — the same spot the
+     HOVER ME callout occupies at rest. Hiding only the ACTIVE strip's label is deliberate;
+     the four collapsed strips are 10-13% wide and their label is their only identity cue.
+     Safe for assistive tech: the label is aria-hidden and the role="status" region in
+     initCardDeck() already announces the discipline. Fades on --deck-dur, so it lands with
+     the geometry. */
+  opacity: 0;
+}
+
+/* --- HOVER ME callout ------------------------------------------------------
+   Placed from measurement of image-17.png, not by eye: the deck was calibrated
+   off the strip labels (bright glyph columns x 164 / 325 / 482 = centres of
+   strips 1/2/3, a three-point match on the rest model), giving strip 3 as
+   x 393..574 of an 819px deck, and the sticker fill as x 419..541 / y 277..323,
+   centre (480, 300.5). That centre is 2.0% left of the strip's own centre —
+   inside the measurement error, so left: 50% — and 62.2% down the strip.
+   Fill width 122px = 67.7% of the strip, ~70% including its dark frame.
+
+   No rotate(): the tilt of 2.5 deg CCW measured on the reference is the asset's
+   own, and the PNG ships it. clamp() keeps the lettering legible at the 860px
+   breakpoint (a strip is ~123px there) and stops it upscaling past its natural
+   174px on wide viewports, where 70% of a 264px strip would be 185px. */
+.deck-card__tag {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: clamp(88px, 70%, 174px);
+  height: auto;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: opacity var(--deck-dur) var(--deck-ease);
+}
+
+/* A one-shot affordance: gone the moment anything opens. Keyed to [data-active]
+   rather than to the active card, so it also hides when strip 3 is squeezed to
+   12.54% wide while a neighbour reveals — 70% of that sliver would crush it. */
+.card-deck[data-active] .deck-card__tag {
+  opacity: 0;
 }
 
 /* ==========================================================================

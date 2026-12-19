@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=38" />
+  <link rel="stylesheet" href="./css/styles.css?v=39" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -184,6 +184,11 @@
       </button>
       <button type="button" class="deck-card deck-card--3" data-index="2" aria-label="Photography — Mr and Ms CCS Week, Gryffindor" aria-pressed="false">
         <img class="deck-card__poster" src="./assets/works/gryffindor.jpg" alt="" width="760" height="1140" decoding="async" />
+        <!-- HOVER ME callout, from the Light mode v2 artboard. Position measured off
+             image-17.png (see HOVER-ME-PLAN.md): centre at 50% / 62% of the strip,
+             ~70% of its width. Decorative — the button's aria-label already names the
+             discipline — and it fades out as soon as any strip opens. -->
+        <img class="deck-card__tag" src="./assets/hover-me.png" alt="" width="174" height="74" decoding="async" aria-hidden="true" />
         <span class="deck-card__label" aria-hidden="true">Photography</span>
       </button>
       <button type="button" class="deck-card deck-card--4" data-index="3" aria-label="Mobile development — Daymark" aria-pressed="false">
