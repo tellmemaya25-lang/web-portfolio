@@ -303,10 +303,6 @@
         const zIndex =
           activeIdx === -1 ? getRestZ(idx) : idx === activeIdx ? 20 : 10 + others.indexOf(idx);
 
-        // Mirrors the :has() geometry rules in styles.css for engines without
-        // :has(), so the expand still happens there. Both describe one geometry.
-        card.classList.toggle('is-active', activeIdx !== -1 && idx === activeIdx);
-
         window.gsap.to(card, {
           zIndex,
           x: 0,
@@ -344,7 +340,6 @@
       hoveredCardIndex = -1;
       cards.forEach((card, idx) => {
         card.classList.remove('is-selected');
-        card.classList.remove('is-active');
         card.setAttribute('aria-pressed', 'false');
         window.gsap.set(card, {
           zIndex: getRestZ(idx),
