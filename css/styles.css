@@ -692,9 +692,12 @@ html:active-view-transition *::after {
 .deck-card {
   position: absolute;
   bottom: 0;
-  /* 88 Figma of a 564.6 deck = 15.59% at rest; layoutDeck() drives the
-     12.51% collapsed / 53.84% expanded widths once the deck is in play. */
-  width: 15.59%;
+  /* Width == the 18.42% pitch, so neighbouring keylines abut and no background
+     shows between strips. The last strip consequently ends at 9.56 + 4*18.42 +
+     18.42 = 101.66%, bleeding 1.66% past the deck's right edge — the artboard
+     does the same (Figma strip 5 ends at x 1025.6 on a 1024 canvas).
+     Hovered geometry is separate: 53.84% expanded, 12.51% collapsed. */
+  width: 18.42%;
   background-color: var(--card-bg);
   /* Dashed keyline, BLACK at rest — the deck is entirely monochrome until
      hover, the dashes included. Figma specifies strokeWeight 5 with dash
