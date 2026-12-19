@@ -303,12 +303,17 @@
         const zIndex =
           activeIdx === -1 ? getRestZ(idx) : idx === activeIdx ? 20 : 10 + others.indexOf(idx);
 
+        // is-active mirrors the :has() rules in styles.css for engines without
+        // :has(), so the expand still happens there. Both describe one geometry.
+        card.classList.toggle('is-active', idx === activeIdx && activeIdx !== -1);
+
         window.gsap.to(card, {
           zIndex,
+          // Identity transforms only. An earlier version nudged the locked card
+          // up 6px; the strips are pinned top and bottom now, so any y would
+          // break the "same vertical distance at all times" rule.
           x: 0,
-          // A hair of lift when locked, so a click reads as pinned rather than
-          // indistinguishable from a hover.
-          y: isLocked && idx === activeIdx ? -6 : 0,
+          y: 0,
           scale: 1,
           duration,
           ease: reduced ? 'none' : 'power2.out',
@@ -340,6 +345,7 @@
       hoveredCardIndex = -1;
       cards.forEach((card, idx) => {
         card.classList.remove('is-selected');
+        card.classList.remove('is-active');
         card.setAttribute('aria-pressed', 'false');
         window.gsap.set(card, {
           zIndex: getRestZ(idx),
