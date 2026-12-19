@@ -906,7 +906,6 @@
       if (navApi) navApi.clearActive();
     });
     initStaggerText();
-    initThemeToggle();
     navApi = initNavigation(deck, modal);
   }
 
@@ -938,6 +937,16 @@
     };
 
     loadNext(0);
+  }
+
+  /* The theme toggle is pure DOM work with no GSAP dependency, so wire it up
+     on its own. Previously it lived inside bootstrap(), which meant a GSAP
+     failure or any throw earlier in bootstrap silently left #theme-toggle with
+     no click handler at all. */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initThemeToggle);
+  } else {
+    initThemeToggle();
   }
 
   if (document.readyState === 'loading') {
