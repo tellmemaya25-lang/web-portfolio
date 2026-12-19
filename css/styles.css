@@ -1026,10 +1026,10 @@ html:active-view-transition *::after {
    outer LEFT corner falls outside the sticker — 1.8 source px at 1440x900 (the corner
    tip), 10.8px at 2560x1440 where the 174px cap holds the sticker to 56% of a 310px
    strip, 15.3px at 1152x864 where the band narrows to 193px. Every one of those is the
-   corner, never the lips, and the pink core stays inside at all fourteen. Not fixed by
-   nudging left off centre again — that was the previous value and it read off-centre —
-   and not fixed by raising the cap, which would scale the lettering past its designed
-   size to recover a sliver at widths this page is not designed for.
+   corner, never the lips, and the pink core stays inside at all fourteen. Where the cap really
+   starts costing coverage — vw 2400 and up — a media query below nudges left to the mouth's own
+   centre instead of touching the cap, so the lettering keeps its designed size. Below 2400 the
+   value stays 50%: there the sticker is still 70% of the strip and centring costs at most 1.8px.
 
    No rotate(): the tilt of 2.5 deg CCW measured on the reference is the asset's
    own, and the PNG ships it. clamp() keeps the lettering legible at the 860px
@@ -1050,6 +1050,23 @@ html:active-view-transition *::after {
 /* A one-shot affordance: gone the moment anything opens. Keyed to [data-active]
    rather than to the active card, so it also hides when strip 3 is squeezed to
    12.54% wide while a neighbour reveals — 70% of that sliver would crush it. */
+/* Wide screens only. The clamp's 174px ceiling starts binding once a strip is 248.6px wide —
+   vw 2050 on 16:9 — and past that the sticker stops growing with the strip, so from the strip's
+   centre it can no longer reach the mouth's left corner. 39% is the mouth's OWN centre: the band is
+   centred on x 380 and the mouth sits at x 352, and that 28px shortfall is 19.3/aspect of the strip
+   (the band is 263*(deckW/deckH) = 145*aspect source px wide), i.e. 39.1% at 16:9 and 16:10.
+   Measured over seven >=2400 windows this removes the exposure entirely at 2400x1350, 2560x1440,
+   2880x1620, 3440x1440 and 2560x1080; 3840x2160 still loses 13.7 source px because a 174px sticker is
+   only 37% of a 466px strip there — narrower than the mouth, so no placement covers it. Below 2400
+   nothing changes: the sticker is still 70% of the strip, and 50% was measured to cost at most 1.8px
+   of the corner tip at 1440x900. Kept out of the base rule so the centring the page was asked for is
+   what shows at the sizes the design is for. */
+@media (min-width: 2400px) {
+  .deck-card__tag {
+    left: 39%;
+  }
+}
+
 .card-deck[data-active] .deck-card__tag {
   opacity: 0;
 }

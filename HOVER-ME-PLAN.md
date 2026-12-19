@@ -265,7 +265,7 @@ buy back a corner sliver at 2560 would scale the lettering past its designed siz
 
 ### Gate changes, and the bug that forced one
 
-`/tmp/verify_tag.py` section H is now 20 checks; the placement-specific ones:
+`/tmp/verify_tag.py` section H stood at 20 checks after this change (21 with §10's override); the placement-specific ones:
 
 | check | asserts |
 |---|---|
@@ -289,3 +289,65 @@ conversion (`/ 100 * Wv`) is written out rather than implied.
 Totals: `verify_deck.py` 19 - `verify_tag.py` 47 - `verify_lightbox.py` 37 - `verify_ca_removed.py` 44 -
 jsdom 100 = **247 checks, all passing**. Refs **v45** / v18 (no JS change). Composites were rendered from
 the parsed CSS at 1440x900, 1152x864, 2560x1440 and 390x844 to confirm coverage, not just arithmetic.
+
+---
+
+## 10. Wide screens: nudge, don't resize (`styles.css?v=46`)
+
+**The decision.** Section 9 left 10.8 source px of the mouth's left corner outside the callout at
+2560×1440, caused by `clamp(88px, 70%, 174px)`'s ceiling: past a certain strip width the sticker stops
+growing, so it is no longer wide enough to reach the corner from the strip's centre. Offered three
+responses — leave it, raise the cap, or nudge only at wide widths — **the third was chosen**, which
+keeps the lettering at its designed size.
+
+**Where the cap starts binding.** `70% × strip > 174px` when `strip > 248.6px`, i.e. `vw ≈ 2050` at
+16:9. The query is set at **2400px** rather than exactly there, so the first breakpoint sizes stay
+cleanly centred, and the corner sliver that grows across 2050→2400 (0 to ~5.9 px at 16:9) is left to
+the base rule, where it costs the outer corner tip and nothing else.
+
+```css
+@media (min-width: 2400px) {
+  .deck-card__tag { left: 39%; }   /* the mouth's own centre at 16:9 and 16:10 */
+}
+```
+
+**Why 39%.** Not a taste value this time. The crop band is centred on source `x 380` and the mouth is at
+`x 352`; the band is `263 × (deckW/deckH)` = `145 × aspect` source px wide, so that 28 px shortfall is
+`19.3 / aspect` percent of the strip — **39.1% at 16:9, 37.9% at 16:10, 41.9% at 21:9**. The override
+declares `left` and nothing else: `top` and the width clamp are untouched, and the base rule still
+reads 50%, which is what the page was asked for.
+
+**Measured before and after, source px of mouth left outside the sticker:**
+
+| window | aspect | sticker/strip | at 50% | at 39% |
+|---|---|---|---|---|
+| 2400×1350 | 1.78 | 59.8% | 5.9 | **0** |
+| 2560×1440 | 1.78 | 56.0% | 10.8 | **0** |
+| 2880×1620 | 1.78 | 49.8% | 18.8 | **0** |
+| 2560×1080 | 2.37 | 56.0% | 0 | 0 |
+| 3440×1440 | 2.39 | 41.7% | 10.8 | **0** |
+| 2400×2000 | 1.20 | 59.8% | 31.0 | 11.8 |
+| 3840×2160 | 1.78 | **37.4%** | 34.8 | 13.7 |
+
+The last two are the honest limits, and they are stated rather than hidden behind a loosened
+tolerance. At 3840×2160 the 174px sticker is 37.4% of a 466px strip while the mouth is 42.7% of it —
+**the sticker is narrower than the mouth, so no `left` value covers it**, and 39% is the position that
+minimises the miss (7 px of each corner instead of 35 px of one). `H8j` exists precisely to keep that
+case counted: it asserts the sweep never grows the set of windows where covering is impossible.
+
+**Gate.** `verify_tag.py` section H is now 21 checks; the override-specific ones are H8e (it exists and
+moves left toward the mouth), H8f (it declares `left` and nothing else), H8g (breakpoint is 2400px),
+H8h (removes the exposure entirely wherever the sticker is wide enough to cover), H8i (never makes any
+≥2400 window worse), H8j (the uncoverable cases stay counted). Two parsing bugs surfaced building it,
+both recorded because they are the general kind: a media block matched with `\}\s*\}` as its terminator
+eats the inner rule's own closing brace, so the breakpoint parses while the rule silently reads as
+empty — the terminator has to be the block's brace at the start of a line (`\n\}`); and the exposure
+predicate needed the sticker-vs-mouth width test above, or `H8h` would have been "loosened" into
+meaninglessness at 4K.
+
+Negative-tested against the copy in `/tmp/neg`: deleting the query fails H8c/H8d/H8e/H8f/H8g; setting
+the override back to 50% fails H8c/H8d/H8e/H8h; adding a `top` to it fails H8f only; moving the
+breakpoint to 600px fails H8g only.
+
+Totals: `verify_deck.py` 19 · `verify_tag.py` 53 · `verify_lightbox.py` 37 · `verify_ca_removed.py` 44 ·
+jsdom 100 = **253 checks, all passing**. Refs **v46** / v18.
