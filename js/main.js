@@ -263,71 +263,96 @@
   function initCardDeck() {
     const deck = document.getElementById('works');
     const cards = deck ? Array.from(deck.querySelectorAll('.deck-card')) : [];
-    if (!deck || cards.length === 0) {
+    // !window.gsap guards the whole module: captureRest() now runs during init,
+    // so a missing vendor bundle must degrade to the static CSS deck instead of
+    // throwing and taking the rest of the page's setup down with it.
+    if (!deck || cards.length === 0 || !window.gsap) {
       return { reset: () => {}, ripple: () => {} };
     }
 
     const getRestZ = (idx) => idx + 1;
 
+    /* Two layouts, both fractions of the deck box, measured off the supplied
+       artboards (2048px on a 1024px frame → divide by 2 for Figma units).
+
+       EXPANDED: the hovered strip lands in the deck's left frame — Figma x 461
+       to 765, i.e. left 0% and 304/564.6 = 53.84% of the deck's width. Every
+       card expands into this one slot, so no strip can ever grow off-screen.
+       COLLAPSED: the other four take the artboard's 65px pitch — 11.51% of the
+       deck — starting just under the expanded card's right edge, each 70.64
+       wide = 12.51%. All five go to the deck's FULL height, which drops the
+       resting vertical stagger: the strips "align on full height" on hover and
+       fall back to the stagger on leave, as specified. */
+    const EXPANDED = { left: 0, width: 53.84 };
+    const COLLAPSED_SLOTS = [52.96, 64.47, 75.98, 87.50];
+    const COLLAPSED_WIDTH = 12.51;
+
+    // Resting boxes in px, read from the stylesheet so the responsive
+    // breakpoints (which retarget width/left/height) need no JS counterpart.
+    let restBoxes = [];
+
+    const captureRest = () => {
+      const stash = cards.map((card) => card.getAttribute('style') || '');
+      window.gsap.set(cards, { clearProps: 'all' });
+      const box = deck.getBoundingClientRect();
+      restBoxes = cards.map((card) => {
+        const b = card.getBoundingClientRect();
+        return { left: b.left - box.left, width: b.width, height: b.height };
+      });
+      cards.forEach((card, i) => card.setAttribute('style', stash[i]));
+    };
+
     const layoutDeck = (activeIdx, isLocked) => {
       const reduced = prefersReducedMotion();
-      const duration = reduced ? 0.01 : 0.42;
-      const isCompact = window.innerWidth <= 860;
-      const deckWidth = deck.getBoundingClientRect().width || 700;
-      const shiftUnit = Math.min(deckWidth * (isCompact ? 0.032 : 0.038), 32);
+      const duration = reduced ? 0.01 : 0.45;
+      const box = deck.getBoundingClientRect();
+      const dw = box.width || 700;
+      const dh = box.height || 700;
+      if (!restBoxes.length) captureRest();
+
+      // Collapsed slots follow DOM order with the hovered card removed, so the
+      // strips keep their sequence whichever one is pulled out.
+      const others = cards.map((_, i) => i).filter((i) => i !== activeIdx);
+      deck.classList.toggle('is-playing', activeIdx !== -1);
 
       cards.forEach((card, idx) => {
         const isSelected = idx === selectedCardIndex;
         card.classList.toggle('is-selected', isSelected);
         card.setAttribute('aria-pressed', String(isSelected));
 
+        let left, width, height, zIndex;
+
         if (activeIdx === -1) {
-          window.gsap.to(card, {
-            x: 0,
-            y: 0,
-            scale: 1,
-            zIndex: getRestZ(idx),
-            duration,
-            ease: 'power3.out',
-            overwrite: 'auto',
-          });
-          return;
-        }
-
-        let x = 0;
-        let y = 0;
-        let scale = 1;
-        let zIndex = getRestZ(idx);
-
-        if (idx === activeIdx) {
-          y = isLocked ? (isCompact ? -20 : -30) : isCompact ? -12 : -20;
-          scale = isLocked ? 1.022 : 1.008;
-          zIndex = isLocked ? 12 : getRestZ(idx);
-          // Slight gentle left nudge for frontmost card when selected so it breathes inside margin
-          if (isLocked && idx === cards.length - 1) x = -shiftUnit * 0.25;
-        } else if (idx > activeIdx) {
-          // Fan right-hand neighbors smoothly aside, damped so the last card stays inside viewport
-          const dist = idx - activeIdx;
-          const remaining = Math.max(cards.length - 1 - activeIdx, 1);
-          const factor = isLocked ? 1.15 : 0.72;
-          const maxRight = Math.min(window.innerWidth * 0.022, 22);
-          x = Math.min(shiftUnit * factor * (1 - (dist - 1) / (remaining + 1.5)), maxRight);
-          y = isLocked ? 4 : 0;
+          const r = restBoxes[idx];
+          left = r.left;
+          width = r.width;
+          height = r.height;
+          zIndex = getRestZ(idx);
+        } else if (idx === activeIdx) {
+          left = (EXPANDED.left / 100) * dw;
+          width = (EXPANDED.width / 100) * dw;
+          height = dh;
+          zIndex = 20;
         } else {
-          // Gently tuck left-hand neighbors slightly left for breathing room
-          const dist = activeIdx - idx;
-          const factor = isLocked ? 0.8 : 0.35;
-          x = -shiftUnit * factor * (1 / Math.sqrt(dist));
-          y = isLocked ? 4 : 0;
+          const order = others.indexOf(idx);
+          const slot = COLLAPSED_SLOTS[order];
+          left = ((slot === undefined ? 87.5 : slot) / 100) * dw;
+          width = (COLLAPSED_WIDTH / 100) * dw;
+          height = dh;
+          // Stacked in DOM order, always under the expanded card's z 20.
+          zIndex = 10 + order;
         }
 
         window.gsap.to(card, {
-          x,
-          y,
-          scale,
+          left,
+          width,
+          height,
           zIndex,
+          x: 0,
+          y: isLocked && idx === activeIdx ? -6 : 0,
+          scale: 1,
           duration,
-          ease: 'power3.out',
+          ease: reduced ? 'none' : 'power2.out',
           overwrite: 'auto',
         });
       });
@@ -357,8 +382,17 @@
       cards.forEach((card, idx) => {
         card.classList.remove('is-selected');
         card.setAttribute('aria-pressed', 'false');
-        window.gsap.set(card, { zIndex: getRestZ(idx), x: 0, scale: 1 });
+        const r = restBoxes[idx];
+        window.gsap.set(card, {
+          zIndex: getRestZ(idx),
+          x: 0,
+          scale: 1,
+          left: r.left,
+          width: r.width,
+          height: r.height,
+        });
       });
+      deck.classList.remove('is-playing');
       window.gsap.fromTo(
         cards,
         { y: 0 },
@@ -417,10 +451,19 @@
     });
 
     window.addEventListener('resize', () => {
-      if (selectedCardIndex !== -1 || hoveredCardIndex !== -1) {
-        syncDeck();
-      }
+      // Rest geometry is read in px, so it has to be re-measured whenever the
+      // stylesheet changes it (breakpoints retarget left/width/height).
+      captureRest();
+      syncDeck();
     });
+
+    // Record the stylesheet's resting boxes before anything can hover.
+    captureRest();
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(captureRest, { timeout: 1500 });
+    } else {
+      window.setTimeout(captureRest, 400);
+    }
 
     return { reset, ripple };
   }

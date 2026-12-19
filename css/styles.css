@@ -692,7 +692,9 @@ html:active-view-transition *::after {
 .deck-card {
   position: absolute;
   bottom: 0;
-  width: 12.51%;
+  /* 88 Figma of a 564.6 deck = 15.59% at rest; layoutDeck() drives the
+     12.51% collapsed / 53.84% expanded widths once the deck is in play. */
+  width: 15.59%;
   background-color: var(--card-bg);
   /* Dashed keyline, BLACK at rest — the deck is entirely monochrome until
      hover, the dashes included. Figma specifies strokeWeight 5 with dash
@@ -705,8 +707,9 @@ html:active-view-transition *::after {
   padding: 0;
   transform-origin: center bottom;
   will-change: transform;
-  transition: background-color 0.28s ease, border-color 0.4s ease, box-shadow 0.3s ease,
-    width 0.45s cubic-bezier(0.33, 1, 0.68, 1), left 0.45s cubic-bezier(0.33, 1, 0.68, 1);
+  /* Colour properties only. left/width/height are tweened by GSAP in
+     layoutDeck() — transitioning them here as well would double-animate. */
+  transition: background-color 0.28s ease, border-color 0.4s ease, box-shadow 0.3s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -724,14 +727,23 @@ html:active-view-transition *::after {
 /* Ascending staircase for 5 slots. Outer footprint is unchanged from the 6-card
    layout — first card still at left:0, last still ends at 100% — only the
    intermediate steps widen, so the deck does not shift when a card is dropped. */
-/* Narrow strips, right-flush: 70.64/564.6 = 12.51% wide at a 65/564.6 = 11.51%
-   pitch, so adjacent strips overlap by 5.64px exactly as the artboard layers
-   them. Heights keep the existing ascending staircase. */
-.deck-card--1 { left: 41.45%; height: 90.68%; z-index: 1; }
-.deck-card--2 { left: 52.96%; height: 93.01%; z-index: 2; }
-.deck-card--3 { left: 64.47%; height: 95.34%; z-index: 3; }
-.deck-card--4 { left: 75.98%; height: 97.67%; z-index: 4; }
-.deck-card--5 { left: 87.50%; height: 100%;   z-index: 5; }
+/* REST geometry, measured off the supplied artboards (2048px wide on a 1024px
+   frame, so divide by 2 for Figma units). Left borders land at x 1030 / 1283 /
+   1536 / 1789 / 2042 → a 208px pitch = 104 Figma, strip width 88 Figma, so
+   adjacent strips overlap by 16. Against the 564.6px deck footprint that is a
+   18.42% pitch and 15.59% width, starting at 9.56%. Heights keep the ascending
+   staircase (bottom-anchored), which puts strip 1's top ~9% below the fold,
+   matching the artboard.
+
+   These are the REST values only. The hovered layout — one strip expanding to
+   53.84% at the deck origin while the other four squeeze to a 11.51% pitch at
+   full height — is driven by layoutDeck() in main.js, because which slot each
+   card lands in depends on which card is hovered. */
+.deck-card--1 { left: 9.56%; height: 90.68%; z-index: 1; }
+.deck-card--2 { left: 27.98%; height: 93.01%; z-index: 2; }
+.deck-card--3 { left: 46.40%; height: 95.34%; z-index: 3; }
+.deck-card--4 { left: 64.82%; height: 97.67%; z-index: 4; }
+.deck-card--5 { left: 83.24%; height: 100%;   z-index: 5; }
 
 /* Poster artwork fills the card. The design's strips are cropped frames of
    much taller posters, so cover + top-anchor keeps the title block and faces
@@ -751,19 +763,16 @@ html:active-view-transition *::after {
   transition: filter 0.35s ease;
 }
 
-/* --- Hover: B&W → colour. The "HOVER ME" callout in the redesign points at
-   exactly this transition. -----------------------------------------------
-   The expanded strip always lands in the same frame — the deck's left origin
-   at 41.45% growing to 53.84% wide (Figma: x 461 → 765 of 1024). Anchoring
-   every card to that one slot means the right-hand cards never expand off the
-   edge of the screen. */
+/* --- Hover: B&W → colour. The "HOVER ME" callout points at exactly this
+   transition, and the two artboards disagree about the keyline colour, so:
+   the EXPANDED strip keeps the dark dashes and gains full colour; the four
+   COLLAPSED strips gain the accent dashes and a maroon veil over the artwork.
+   Geometry (expand + squeeze + full-height align) is animated by layoutDeck()
+   in main.js — CSS owns only the paint, so the two never fight over `left`. */
 .deck-card:hover,
 .deck-card:focus-visible,
 .deck-card.is-selected {
-  left: 41.45%;
-  width: 53.84%;
-  border-color: var(--accent);
-  /* GSAP writes zIndex inline; only !important can lift an author rule over it,
+  /* GSAP writes zIndex inline; only !important lifts an author rule over it,
      and the expanded card must sit above its higher-numbered neighbours. */
   z-index: 20 !important;
 }
@@ -774,15 +783,42 @@ html:active-view-transition *::after {
   filter: none;
 }
 
-/* Siblings join in on colour once the deck is in play (matches the hovered
-   artboard, where the unexpanded strips are tinted too). :has() keeps this
-   from firing when the pointer is only over the container's empty space. */
-.card-deck:has(.deck-card:hover) .deck-card__poster {
-  filter: grayscale(0.35) sepia(0.1) contrast(1.02);
+/* The expanded strip fills the frame with artwork; the label is dropped, as in
+   the artboard. Kept for keyboard focus so the card is still identifiable. */
+.deck-card:hover .deck-card__label,
+.deck-card.is-selected .deck-card__label {
+  opacity: 0;
 }
 
-.card-deck:has(.deck-card:hover) .deck-card {
+/* Maroon veil over the collapsed strips. Measured mid-card colour #843f3a /
+   #844444 over greyscale artwork solves to roughly rgba(154,51,51,.7). */
+.deck-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-color: var(--accent);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+
+.card-deck:has(.deck-card:hover) .deck-card:not(:hover),
+.card-deck.is-playing .deck-card:not(:hover):not(:focus-visible):not(.is-selected) {
   border-color: var(--accent);
+}
+
+.card-deck:has(.deck-card:hover) .deck-card:not(:hover)::before,
+.card-deck.is-playing .deck-card:not(:hover):not(:focus-visible):not(.is-selected)::before {
+  opacity: 0.7;
+}
+
+/* The expanded strip shows clean artwork — no legibility scrim, since the only
+   text it carried (the discipline label) is hidden. */
+.deck-card:hover::after,
+.deck-card:focus-visible::after,
+.deck-card.is-selected::after {
+  opacity: 0;
 }
 
 /* Legibility scrim over the artwork, under the label. */
@@ -792,6 +828,7 @@ html:active-view-transition *::after {
   inset: 0;
   z-index: 1;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.04) 40%, rgba(0, 0, 0, 0.46) 100%);
+  transition: opacity 0.4s ease;
   pointer-events: none;
 }
 
