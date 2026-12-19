@@ -820,8 +820,8 @@ html:active-view-transition *::after {
    transition, and the two artboards disagree about the keyline colour, so:
    the EXPANDED strip keeps the dark dashes and gains full colour; the four
    COLLAPSED strips gain the accent dashes and a maroon veil over the artwork.
-   Geometry (expand + squeeze + full-height align) is animated by layoutDeck()
-   in main.js — CSS owns only the paint, so the two never fight over `left`. */
+   Geometry is the :has() table above; layoutDeck() in main.js only sets
+   stacking, so the two cannot fight over `left`. */
 .deck-card:hover,
 .deck-card:focus-visible,
 .deck-card.is-selected {
@@ -834,13 +834,6 @@ html:active-view-transition *::after {
 .deck-card:focus-visible .deck-card__poster,
 .deck-card.is-selected .deck-card__poster {
   filter: none;
-}
-
-/* The expanded strip fills the frame with artwork; the label is dropped, as in
-   the artboard. Kept for keyboard focus so the card is still identifiable. */
-.deck-card:hover .deck-card__label,
-.deck-card.is-selected .deck-card__label {
-  opacity: 0;
 }
 
 /* Maroon veil over the collapsed strips. Measured mid-card colour #843f3a /
