@@ -759,17 +759,14 @@
      pinned underneath while the dialog is up. Five ways to move: on-screen arrows, ArrowLeft /
      ArrowRight, Home / End, a horizontal swipe, and Escape to leave.
 
-     The photo is NOT the effect surface any more: no filter, no blend, no overlay, so the artwork
-     renders exactly the bytes the file stores. Two things replaced the treatment:
-
-       * framing, derived per slide from the file's own aspect ratio and native width (--lb-ar,
-         --lb-nat), so the panel hugs a 2:3 print and a 0.46 screenshot with the same rule instead
-         of letterboxing one family inside a fixed box; and
-       * the colour separation, moved out onto the mount as offset shadows (red one side, cyan the
-         other) that sweep 9px -> 2px on every step.
-
-     Blur survives in two places that leave the resting image sharp: the scrim behind the dialog,
-     and the lb-focus ramp that ends at blur(0). */
+     The lens treatment is two layers of the SAME bitmap plus a third blurred copy. The <img> is
+     reduced to its cyan channels by #lb-ch-cyan and a red-only copy (#lb-ch-r) is screen-blended
+     over it at scale(1.004). Screen-blending channel-isolated copies is exact addition, so at
+     scale(1) the two recombine to the original pixels; scaling the red layer up displaces it by a
+     distance that grows with radius, which is how transverse chromatic aberration behaves in a
+     real lens. Opening and every step sweep that scale down from 1.06 while the stage pulls out
+     of blur(16px), so a poster visibly comes into focus. .has-lens is applied only when both
+     filter defs resolve, so the fallback is a plain poster, never a red-washed one. */
   function initPosterLightbox(onClose) {
     const box = document.getElementById('poster-lightbox');
     const img = document.getElementById('poster-lightbox-img');
@@ -803,6 +800,9 @@
     }
     const ticks = dots ? Array.from(dots.children) : [];
 
+    if (['lb-ch-r', 'lb-ch-cyan'].every((id) => document.getElementById(id))) {
+      box.classList.add('has-lens');
+    }
     if (!carousel) {
       if (prevBtn) prevBtn.hidden = true;
       if (nextBtn) nextBtn.hidden = true;
@@ -827,14 +827,15 @@
         src: poster ? poster.currentSrc || poster.src : '',
         w: poster ? poster.width : 0,
         h: poster ? poster.height : 0,
-        // Framing inputs, straight from the artwork's own geometry: width/height are declared as
-        // attributes on each strip img, so they are readable before any decode and need no probe.
-        ar: poster && poster.width && poster.height ? poster.width / poster.height : 0,
-        nat: poster ? poster.width : 0,
         alt,
         discipline: parts[0] || '',
         project: parts.slice(1).join(' \u2014 ') || ''
       };
+    };
+
+    const paintLayer = (sel, url) => {
+      const el = stage ? stage.querySelector(sel) : null;
+      if (el) el.style.setProperty('--ca-src', url ? `url("${url}")` : 'none');
     };
 
     // Restart a CSS animation: drop the class, force a reflow, re-add it. Without the reflow the
@@ -867,20 +868,8 @@
         img.width = slide.w;
         img.height = slide.h;
       }
-      /* Per-slide framing. ar/nat feed the three-ceiling width formula in styles.css; the frame
-         language is picked from the ratio alone — 0.6 is a clean cut between the 2:3 works
-         (0.667, printed posters) and the phone screenshots (0.462), and it reads the geometry
-         rather than the filename, so a future asset of either kind is classified correctly. */
-      if (slide.ar > 0) {
-        box.style.setProperty('--lb-ar', slide.ar.toFixed(4));
-        box.style.setProperty('--lb-nat', `${slide.nat}px`);
-        box.dataset.frame = slide.ar >= 0.6 ? 'print' : 'screen';
-      } else {
-        // No usable intrinsic size: fall back to the 2:3 print frame the CSS defaults assume.
-        box.style.removeProperty('--lb-ar');
-        box.style.removeProperty('--lb-nat');
-        box.dataset.frame = 'print';
-      }
+      paintLayer('.lightbox__ca', slide.src);
+      paintLayer('.lightbox__defocus', slide.src);
       if (title) title.textContent = slide.discipline;
       if (project) project.textContent = slide.project;
       // A live counter, so arrow-key and swipe steps are announced the same as a click's.

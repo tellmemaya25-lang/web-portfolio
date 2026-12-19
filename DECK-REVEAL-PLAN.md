@@ -5,9 +5,8 @@ Parts A and B were the geometry questions. **Part C shipped the answer that beat
 found one real defect plus one cheap win, and Part E is what came of acting on it.
 
 > **Status.** A, B, C are done. D1 (caption contrast) **shipped** in `a64a955`. **Part E shipped**
-> (one-click activation, the carousel). **Part F shipped** — the treatments were taken *off* the
-> photograph and the frame became aspect-derived, which also resolved D2 on the way.
-> Still awaiting a go-ahead: **D3** (`object-position` on `ccs-pos`) and **D4** (device frames).
+> (one-click activation, the carousel, the lens treatment). Everything else in D remains a
+> **proposal, not applied** — D2 and D3 are still awaiting a go-ahead.
 
 ---
 
@@ -81,10 +80,6 @@ No text-shadow, no backdrop blur, no `color-mix` — all three would leave the n
 on the page content underneath.
 
 ## D2. The cheap win: the poster panel is leaving half the available detail on the table
-
-> **Resolved by Part F**, and delivered larger: the panel is no longer a constant at all, so the
-> posters reach 620×930 (0.816× native, +56%) while the screenshots stop sitting in 90–234px of
-> empty mat. Kept here as the reasoning that got there.
 
 The panel is `min(92vw, 520px)` less `2 × 12px` padding = **496 px of image width**, while the
 source is 760 px. The three posters are **width-bound** in the dialog, so they render at 0.653×
@@ -239,10 +234,6 @@ press escapes onto the page behind.
 
 ## E3. Blur and chromatic aberration
 
-> **Superseded by Part F** for everything affecting the photo: the channel-split overlay, the corner
-> defocus duplicate and both filter defs were removed, and the separation moved onto the mount. The
-> one-click and carousel parts (E1, E2) stand unchanged.
-
 The effect is **two layers of one bitmap**, not a recolour. `#lb-ch-cyan` reduces the `<img>` to its
 green+blue channels; `#lb-ch-r` draws the same pixels red-only, screen-blended, at `scale(1.004)`.
 Screen-blending channel-isolated copies is exact addition, so **at scale(1) the two recombine to the
@@ -285,118 +276,8 @@ cancel out.
 ## E5. Still open
 
 * **`object-position: 88%` on `ccs-pos`** (D3) — one line, still awaiting a go.
-* ~~**`width: min(94vw, 640px)`** (D2)~~ — overtaken by Part F's derived frame, which gives the
-  posters more than that and takes the screenshots out of their empty mat.
+* **`width: min(94vw, 640px)`** (D2) — +56% area on the three posters, no cost to the phone shots.
+  Left at 520 deliberately: this turn changed the dialog's behaviour *and* its look, and stacking an
+  unrequested size change on top makes it harder to tell which one you are reacting to.
 * **Device frames for `daymark` / `ccs-pos`** and the `Web design` label contradiction (D4) — need
   new source art, so they are yours to produce.
-
----
-
-# Part F — the photo goes clean, the frame follows the artwork (shipped)
-
-## F1. What was removed, and why that was the right call
-
-Part E put three treatments *on the photograph*: a red channel-split overlay screen-blended across
-it, a radially-masked blurred duplicate over its corners, and an SVG colour filter pair. All three
-were my choice, not a requirement, and all three altered the thing a visitor is there to judge. For a
-design portfolio that is the wrong trade: the artefact should be the only unfiltered thing on screen.
-
-Removed completely — the two overlay elements, both `feColorMatrix` defs, the `--ca-src` plumbing,
-the `lb-ca` scale keyframes, and the `.has-lens` capability gate (which existed only because a
-`url(#id)` reference that fails to resolve would have left a red duplicate screen-blended across the
-art; with no filters there is no such failure mode to guard).
-
-`verify_frame.py` A1–A8 now assert the absence positively: no `filter:` on the photo, no
-`mix-blend-mode` anywhere in the dialog, no overlay selectors, no `--ca-src` in any shipped file,
-and no animation or transform ever applied to `.lightbox__img`.
-
-## F2. The framing was the real problem, and it was one number
-
-The dialog had a single constant — `width: min(92vw, 520px)` — serving two different aspect families
-(0.667 posters, 0.462 screenshots). A fixed box can only suit one of them, and it was tuned for
-neither:
-
-| at 1920×1080 | before | after | gain |
-|---|---|---|---|
-| posters (2:3) | 496×744, 0.653× native | **620×930, 0.816×** | **+56% area** |
-| phone shots (0.46) | 406×880 painted inside a 496 box | **429×930** | +12% area |
-| dead mat beside the art | 0px / **90px** | 0px / **0px** | — |
-
-The right-hand column of that last row is the part a fixed box could never fix. Measured at
-1280×800 and 1024×768 — ordinary laptop heights — the phone shots were sitting in a 496px frame with
-**219px and 234px of empty mat** respectively, because the art is height-bound and the box was
-width-driven. So the improvement is not "make the panel bigger" (that was D2, +56%): it is *derive*
-the size, and D2 came out of it automatically and larger.
-
-One formula, three ceilings, and the file's own ratio picks which binds:
-
-```
-width: min(
-  calc((100svh - 150px) * var(--lb-ar)),   /* height the dialog can afford × the art's ratio  */
-  calc(min(94vw, 780px) - 2*mat - border), /* the viewport, so nothing overflows on a phone   */
-  var(--lb-nat)                            /* the file's native width: never upscale            */
-);
-```
-
-`--lb-ar` and `--lb-nat` are written per slide from the strip's intrinsic size — which each deck
-`<img>` already declares as HTML attributes, so they are readable before any decode and need no
-`getBoundingClientRect()` probe. This matters because the deck's standing rule is that geometry lives
-in CSS, not JS: the script supplies *data about the artwork*, and the stylesheet still owns every
-layout decision. There is no per-file table and no resize handler.
-
-## F3. Two frame languages, chosen by ratio
-
-`data-frame` is set from `ar >= 0.6`: the three 0.667 works are **prints** (3px corners, a 1px
-hairline, contact shadow), the two 0.462 works are **screens** (22px corners matching the device's
-own radius, a two-ring bezel highlight). It reads the geometry rather than the filename, so a fourth
-screenshot dropped into the deck is classified correctly without touching code. Rounding a screenshot
-like a screen is the cheap half of D4's device-frame advice; the expensive half still needs new art.
-
-## F4. What survived, and where the colour beat went
-
-* **Blur stays, but never at rest.** `lb-focus` still pulls each poster out of `blur(16px)` and ends
-  at `blur(0)`; the scrim went to 9px behind the dialog. So the transition reads as a lens focusing
-  while the settled image is exactly the file.
-* **Chromatic aberration moved onto the mount.** The stage now carries `2px 0 0` red and `-2px 0 0`
-  cyan offset shadows — no blur, no spread — so the fringing sits on the mat *outside* the image box
-  instead of across its pixels, and `lb-fringe` sweeps 9px → 2px on every step. Same gesture, zero
-  pixel cost. `verify_frame.py` E8 asserts the shadows are offset-only, which is what guarantees they
-  cannot cover artwork.
-* Still gated on `prefers-reduced-motion: no-preference`; nothing loops, so WCAG 2.2.2 stays moot.
-
-If even the transient blur is unwanted, it is one deletion: the `lb-focus` entry in that media query.
-Not applied, because they asked for blur and this is the reading that keeps the photo clean at rest.
-
-## F5. Verification
-
-`verify_frame.py` is new: 49 checks. A1–A8 the absence of the lens; B1–B9 the derived-width formula,
-its three ceilings and the removal of the 520px box; C1–C4 that `--lb-chrome` (150px) exactly covers
-the dialog's vertical chrome (2×20 outer + 2×12 mat + 2×1.5 border + 2×10 gaps + 20 caption + 40 bar
-= 150) so the stack can never overflow a viewport; D1–D5 replays the formula over **the five real
-files × 11 viewports** — dimensions parsed from `index.html`, not hardcoded — asserting no upscaling
-(worst 0.844×), no height overflow, no 94vw breach; E1–E8b the two mounts and the shadow shape;
-F1–F8b the animation contract. The jsdom harness grew to 90 checks: it now proves the per-slide
-properties (`0.6667`/`760px` → print, `0.4615`/`600px` → screen), that stepping **between** families
-re-derives rather than latches, and that an asset with no intrinsic size falls back to the print
-frame and the CSS default instead of collapsing. Total **220 checks passing**, plus the deck (19) and
-callout (25) gates unchanged.
-
-Two gate bugs and one CSS-cleanup miss were caught on the way, all in my own tooling rather than the
-site: the comment-strip step deletes the `/* ===` section separators, so slicing the lightbox block on
-them crashed; `'lb-ch' in css` matched `--lb-chrome` and `'.lightbox__ca' in css` matched
-`.lightbox__caption`, so those absence checks needed `lb-ch-` and `\.lightbox__ca[ ,{]`; and my
-span-replacement left the *original* `.lightbox__img` rule alive behind the new one, which is exactly
-the kind of thing a brace-depth count won't tell you.
-
-## F6. Known edges
-
-* **`svh` on mobile.** The height ceiling uses `100svh`, so as a browser's URL bar hides, the frame
-  grows. Because the panel is now `fit-content`, it re-hugs rather than leaving a gap — but the
-  poster will visibly resize mid-scroll-on-first-tap. `lvh` would be stable and smaller; `dvh` wrong.
-* **`fit-content` fallback.** Unsupported (pre-13 Safari) → the panel takes its `max-width` of 94vw
-  and behaves like the old fixed box. Degraded, not broken.
-* **Nested `min()` inside `calc()`.** Valid CSS and widely supported, but it is the one construct here
-  a very old engine could drop; if it fails, the `width` declaration is discarded and the image falls
-  back to its intrinsic 760px capped by nothing — worth a glance on a real device before publishing.
-* **A frame is not a device.** The 22px radius says "screen" but there is no bezel, no notch, no
-  shadow depth. It is matting, not the framing that D4 asks for.
