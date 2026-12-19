@@ -990,38 +990,46 @@ html:active-view-transition *::after {
 }
 
 /* --- HOVER ME callout ------------------------------------------------------
-   Sitting over the mouth, which is a deliberate departure from the Light mode v2
-   artboard: image-17.png measures the sticker's centre at 62.2% down strip 3, and
-   62% of the poster's height is y 707 of 1140 — her chest, two thirds of the way
-   down the torso. Asked to move it onto the mouth instead.
+   Over the mouth, and centred in the strip. Both are departures from the Light
+   mode v2 artboard, which puts the sticker's centre 62.2% down strip 3 — y 707 of
+   1140, her chest, two thirds of the way down the torso — and 2.0% left of centre.
+   Asked first to move it onto the mouth, then to centre it.
 
    The mouth was found by colour, not by eye. The lips are the only strongly PINK
-   thing in that frame, and pink and yellow separate cleanly on R + B - 2G: skin
-   scores ~10 there, hair ~15, the lips 55..70. Threshold at 55 inside the face
-   column x 270..430 and the survivors form ONE contiguous run, y 476..501, with no
-   second region anywhere in that column. Its centroid is (348, 488) of 760x1140.
+   thing in that frame, and pink separates from skin on R + B - 2G: skin scores ~10,
+   hair ~15, the lips 55..70. Thresholded at 45..55 inside the face column the
+   survivors are ONE contiguous run, x 304..392 by y 476..501, centroid (348, 488),
+   with no second region anywhere in that column. Reading the lip CORNERS off the
+   same crop at 4x widens it to x 297..407 by y 474..509, so the full mouth centre is
+   (352, 491) of 760x1140. Both centroids land at 42.8% and 43.1% down, so top was
+   never in question — only left is a judgement call.
 
    VERTICAL: top: 43%. Strip 3 at rest is 0.22*deckW x 0.9534*deckH, so its box
-   aspect is 0.204..0.517 across every supported viewport against the image's
-   0.667 — under object-fit: cover the
-   HEIGHT always governs, and object-position: top anchors the crop to the image's
-   top edge with no vertical offset. A fraction down the strip is therefore exactly
-   the same fraction down the poster, at every viewport: 488 / 1140 = 42.8%. That
-   is the easy axis; it is also the one that cannot drift.
+   aspect is 0.204..0.517 across every supported viewport against the image's 0.667
+   — under object-fit: cover the HEIGHT always governs, and object-position: top
+   anchors the crop with no vertical offset. A fraction down the strip is therefore
+   exactly the same fraction down the poster, at any size: 491/1140 = 43.07%. That is
+   the axis that cannot drift. Corollary: the mouth is always 35/1140 = 3.07% of the
+   strip tall whatever the viewport, while the sticker is 6.1% of it (1440x900) up to
+   12.2% (phone, where clamp's 88px floor is wider than the strip and overflow:hidden
+   clips it) — so anywhere in 41.3%..44.3% covers, and 43% is the middle.
 
-   HORIZONTAL: left: 38%. The band IS viewport-dependent — cover is cutting the
-   width, and the visible slice is 263 * (deckW / deckH) source px wide, centred on
-   x 380. So the mouth sits at 36.2% of the strip on a 1440x900 desktop, 37.6% at
-   16:9, 44.6% at the <=860 breakpoint where the deck turns landscape, 40% on a
-   phone. Measured across eleven viewport sizes: 36.2% .. 44.6%. 38% is chosen for
-   the desktop cluster (36.2..37.6) it is mostly seen on, and the slop is large —
-   the sticker is ~70% of the strip wide while the mouth is only 20%..52% of it, so
-   it stays covered at every one of those. Vertically too: the sticker is 52px tall
-   there against a 26px mouth, so anywhere in 41.3%..44.3% still covers, and 43% is
-   the middle of that window. Height governing has a corollary: the mouth is always
-   35/1140 = 3.07% of the strip tall at any viewport — only the sticker's share of it
-   moves, 6.1% at 1440x900 up to 12.2% on a phone, where clamp's 88px floor is wider
-   than the strip and overflow:hidden clips it.
+   HORIZONTAL: left: 50%. Unlike top this axis IS viewport-dependent, because cover
+   cuts the width: the visible slice is 263*(deckW/deckH) source px wide and centred
+   on x 380, while the mouth sits at x 352. So the mouth is NOT itself centred — it
+   spans 14.2..61.6% of the strip at 1440x900, 17.8..60.5% at 16:9, 35.9..54.6% where
+   the deck goes landscape, 24.1..58.4% on a phone. Centring the sticker still
+   swallows that, because the sticker is 70% of the strip wide (83% at 1024, 103% on a
+   phone, where the 88px floor kicks in) and the mouth never exceeds 57% of it.
+
+   The honest cost, measured over fourteen window sizes: on a few, some of the mouth's
+   outer LEFT corner falls outside the sticker — 1.8 source px at 1440x900 (the corner
+   tip), 10.8px at 2560x1440 where the 174px cap holds the sticker to 56% of a 310px
+   strip, 15.3px at 1152x864 where the band narrows to 193px. Every one of those is the
+   corner, never the lips, and the pink core stays inside at all fourteen. Not fixed by
+   nudging left off centre again — that was the previous value and it read off-centre —
+   and not fixed by raising the cap, which would scale the lettering past its designed
+   size to recover a sliver at widths this page is not designed for.
 
    No rotate(): the tilt of 2.5 deg CCW measured on the reference is the asset's
    own, and the PNG ships it. clamp() keeps the lettering legible at the 860px
@@ -1029,7 +1037,7 @@ html:active-view-transition *::after {
    174px on wide viewports, where 70% of a 264px strip would be 185px. */
 .deck-card__tag {
   position: absolute;
-  left: 38%;
+  left: 50%;
   top: 43%;
   width: clamp(88px, 70%, 174px);
   height: auto;

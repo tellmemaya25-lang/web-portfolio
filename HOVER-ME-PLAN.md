@@ -1,8 +1,8 @@
 # HOVER ME callout — measured placement plan + hover text hiding
 
-Status: **implemented, then re-placed** (`styles.css?v=44`, no JS change). §1–§5 shipped as
-planned; §8 moves the sticker off the artboard's chest position and onto her mouth, which supersedes
-the `left`/`top` values in §2. Both §6 decisions resolved as
+Status: **implemented, then re-placed twice** (`styles.css?v=45`, no JS change). §1–§5 shipped as
+planned; §8 moves the sticker off the artboard's chest position onto her mouth and §9 centres it, so
+§8–§9 together supersede the `left`/`top` values in §2. Both §6 decisions resolved as
 recommended: the **revealed strip's label only** hides (`opacity: 0`, was 0.95), and the callout
 is **always shown at rest**, fading out whenever `[data-active]` is present. `assets/hover-me.png`
 re-added byte-identical (md5 `a4cfa6ff2a338a700310f5b175792e43`, 4,603 B, RGBA kept).
@@ -134,6 +134,9 @@ not a render.
 
 ## 8. Moved onto the mouth (`styles.css?v=44`)
 
+> **Superseded on one axis by section 9:** `left` went from `38%` to `50%`. The measurement in
+> section 8 still stands and `top: 43%` is unchanged; only the horizontal judgement call moved.
+
 **The ask.** Two screenshots — one of the callout as shipped, one of the mouth — and *"move the hover
 me to cover the mouth."* That is a deliberate departure from the Light mode v2 artboard, so §1–§2 stay
 in this file as the record of what the design asked for and this section replaces their placement.
@@ -220,3 +223,69 @@ now fails `H7`, `H8` and `H8b`, which is the negative test that proves it has te
 
 Verification totals after the move: `verify_deck.py` 19 · `verify_tag.py` 44 · `verify_lightbox.py` 37
 · `verify_ca_removed.py` 44 · jsdom 100 = **244 checks, all passing**.
+
+---
+
+## 9. Centred in the strip (`styles.css?v=45`)
+
+**The ask:** *"center the hover me."* `left: 38% -> 50%`; `top: 43%` stays, so it still sits on the
+mouth. The 38% was always the weaker of the two numbers -- section 8 derived it from a *centroid*, then
+picked a value inside a 36.2..44.6% spread by preference for the desktop cluster, which is not a
+measurement. Dead centre is at least one fewer judgement.
+
+### The measurement got refined while doing this
+
+Section 8 used the centroid of the strongly pink pixels (348, 488). Reading the **lip corners** off the
+same crop at 4x gives the mouth's real bounding box: **x 297..407 by y 474..509**, centre **(352, 491)**.
+The pink core is x 304..392 by y 476..501. The two centres differ by 4x3 px -- 0.3% of the strip, well
+inside every tolerance here -- which is why `top` did not move: 491/1140 = 43.07%, still 43%.
+
+### Does centring still cover the mouth?
+
+It does, but not for the reason section 8 implied. The crop band is centred on source `x 380` while the
+mouth is at `x 352`, so **the mouth is not centred in the strip** -- centring the *sticker* works only
+because the sticker is wide relative to the mouth. Measured at fourteen window sizes (`left: 50%`, with
+`clamp(88px, 70%, 174px)` applied at each):
+
+| viewport | band width | mouth spans | sticker spans | exposed |
+|---|---|---|---|---|
+| 1440x900 | 232 src px | 14.2 .. 61.6% | 15.1 .. 84.9% (122px) | 1.8 px -- the corner tip |
+| 1920x1080 | 258 | 17.8 .. 60.5% | 15.0 .. 85.0% (163px) | none |
+| 2560x1440 | 258 | 17.8 .. 60.5% | 22.0 .. 78.0% (174px **cap**) | 10.8 px of the left corner |
+| 1152x864 | 193 | 7.1 .. 64.0% | 14.9 .. 85.1% (98px) | 15.3 px of the left corner |
+| 820x600 (landscape deck) | 589 | 35.9 .. 54.6% | 14.3 .. 85.7% (88px) | none |
+| 390x844 | 320 | 24.1 .. 58.4% | -1.3 .. 101.3% (88px **floor**) | none |
+
+Worst case across all fourteen is **15.3 source px**, and it is always the outer corner: the pink core
+never loses more than 8.3 px. Two of those rows are the clamp's extremes doing their job -- the 174px
+cap is what costs 2560 its corner, and the 88px floor is what makes the phone case over-wide (103% of
+the strip, clipped by `overflow: hidden`). Both are pre-existing and were left alone: raising the cap to
+buy back a corner sliver at 2560 would scale the lettering past its designed size on every screen above
+2400.
+
+### Gate changes, and the bug that forced one
+
+`/tmp/verify_tag.py` section H is now 20 checks; the placement-specific ones:
+
+| check | asserts |
+|---|---|
+| H7 | parsed `top` is within 0.6% of `491/1140` |
+| H8 | parsed `left` **is** 50% -- the instruction, not my inference |
+| H8c | centring exposes <= 16 source px of mouth, at all fourteen sizes |
+| H8d | and <= 9 source px of the lips themselves |
+| H6d | **no duplicated declaration in the rule** |
+| H9 | width is a floor/percent/cap clamp (parsed, then used in the sweep) |
+
+H6d exists because splicing the new comment in replaced *one line too few* and left the rule reading
+`left: 50%; top: 43%; left: 38%; top: 43%;`. Brace depth stayed 0, the file looked clean, and a
+first-match regex reported 50% -- while the browser, cascading within the block, rendered 38%. The gate
+now parses the **last** declaration of each property and fails on any duplicate. Negative tested both
+ways: reverting to 38% fails E2 + H8, and re-introducing the duplicate fails H6d + H8.
+
+An earlier draft of the exposure loop also failed on units -- it subtracted a strip-percentage from a
+source-pixel coordinate and reported 166 px -- so H8c states its tolerance in source px and the
+conversion (`/ 100 * Wv`) is written out rather than implied.
+
+Totals: `verify_deck.py` 19 - `verify_tag.py` 47 - `verify_lightbox.py` 37 - `verify_ca_removed.py` 44 -
+jsdom 100 = **247 checks, all passing**. Refs **v45** / v18 (no JS change). Composites were rendered from
+the parsed CSS at 1440x900, 1152x864, 2560x1440 and 390x844 to confirm coverage, not just arithmetic.
