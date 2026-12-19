@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=36" />
+  <link rel="stylesheet" href="./css/styles.css?v=37" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -169,6 +169,9 @@
          (1 expanded + 4 collapsed strips); labels use the project titles
          printed on the artwork itself. -->
     <section class="card-deck" id="works" aria-label="Selected works showcase">
+      <!-- Announces the strip that expanded; the layout change is otherwise silent.
+           Populated by initCardDeck(), only on click / keyboard focus. -->
+      <p class="deck-status" role="status" aria-live="polite" aria-atomic="true"></p>
       <!-- Order and labels follow the redesign: each strip carries its DISCIPLINE,
            not the project title, and shows one representative piece. -->
       <button type="button" class="deck-card deck-card--1" data-index="0" aria-label="Poster design — Flicker" aria-pressed="false">
@@ -353,6 +356,6 @@
 
   <!-- GSAP 3.12.5 bundled locally with CDN fallback handled in main.js -->
   <script src="./js/vendor/gsap.min.js" defer></script>
-  <script src="./js/main.js?v=14" defer></script>
+  <script src="./js/main.js?v=15" defer></script>
 </body>
 </html>

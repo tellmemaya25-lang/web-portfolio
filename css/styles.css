@@ -32,6 +32,13 @@
   --creed-ink: #f5eeee;
   --deck-label-ink: #f1efef;
   --deck-dash: rgba(26, 23, 23, 0.72);
+  /* One clock for the whole deck. The expand/squeeze, the dash colour, the maroon
+     veil, the B&W-to-colour fade and the GSAP stacking tween all used to run on
+     four different durations (0.5s / 0.4s / 0.35s / 0.24s), so the veil finished
+     fading while the card was still moving and the last two states visibly arrived
+     at different times. main.js mirrors 0.5s in layoutDeck(). */
+  --deck-dur: 0.5s;
+  --deck-ease: cubic-bezier(0.33, 1, 0.68, 1);
   --texture-image: url('../assets/texture.jpg');
   --texture-repeat: repeat-x;
   --texture-size: max(100vw, 1280px) 100%;
@@ -719,9 +726,13 @@ html:active-view-transition *::after {
   /* Geometry transitions live here, not in JS, so the expand/squeeze cannot be
      lost if the vendor bundle fails. cubic-bezier(0.33,1,0.68,1) is the same
      ease the theme reveal uses. */
-  transition: background-color 0.28s ease, border-color 0.4s ease, box-shadow 0.3s ease,
-    left 0.5s cubic-bezier(0.33, 1, 0.68, 1), width 0.5s cubic-bezier(0.33, 1, 0.68, 1),
-    height 0.5s cubic-bezier(0.33, 1, 0.68, 1);
+  /* background-color / box-shadow stay fast: they are the cursor affordance, not
+     part of the layout change. */
+  transition: background-color 0.28s ease, box-shadow 0.3s ease,
+    border-color var(--deck-dur) var(--deck-ease),
+    left var(--deck-dur) var(--deck-ease),
+    width var(--deck-dur) var(--deck-ease),
+    height var(--deck-dur) var(--deck-ease);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -831,7 +842,7 @@ html:active-view-transition *::after {
      filter" rectangle with blendMode COLOR laid over the deck. grayscale plus
      a light sepia reproduces that warm duotone without the overlay node. */
   filter: grayscale(1) sepia(0.28) contrast(1.04) brightness(0.92);
-  transition: filter 0.35s ease;
+  transition: filter var(--deck-dur) var(--deck-ease);
 }
 
 /* --- Active: B&W → colour. The two artboards disagree about the keyline
@@ -860,7 +871,7 @@ html:active-view-transition *::after {
   z-index: 1;
   background-color: var(--accent);
   opacity: 0;
-  transition: opacity 0.4s ease;
+  transition: opacity var(--deck-dur) var(--deck-ease);
   pointer-events: none;
 }
 
@@ -880,6 +891,18 @@ html:active-view-transition *::after {
 
 /* Deliberately no "expanded card drops the overlay" rule: the overlay filter
    sits on every card image at all times. */
+
+.deck-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 
 /* Overlay filter on EVERY card image, at rest and on hover — the Figma gradient
    supplied: stop 1 = #9A3333 at 0% opacity, stop 2 = #240D0D at 100%. The ramp
@@ -934,7 +957,7 @@ html:active-view-transition *::after {
   white-space: nowrap;
   color: var(--deck-label-ink);
   opacity: 0.62;
-  transition: opacity 0.24s ease;
+  transition: opacity var(--deck-dur) var(--deck-ease);
   pointer-events: none;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }

@@ -317,7 +317,9 @@
        agree with the geometry (dashes, maroon veil, colour vs B&W). */
     const layoutDeck = (activeIdx, isLocked) => {
       const reduced = prefersReducedMotion();
-      const duration = reduced ? 0.01 : 0.45;
+      // 0.5s mirrors --deck-dur in styles.css, so the stacking lands with the
+      // geometry instead of a quarter-second early.
+      const duration = reduced ? 0.01 : 0.5;
 
       // Collapsed strips keep their sequence whichever one is pulled out.
       const others = cards.map((_, i) => i).filter((i) => i !== activeIdx);
@@ -344,15 +346,31 @@
         window.gsap.to(card, {
           zIndex,
           x: 0,
-          // A hair of lift when locked, so a click reads as pinned rather than
-          // indistinguishable from a hover.
-          y: isLocked && idx === activeIdx ? -6 : 0,
+          // y stays 0. A -6px nudge on the locked card used to sit here; it is an
+          // upward translation on a bottom-anchored strip, which the deck must not
+          // do. Locking reads from the pinned state and the live status text.
+          y: 0,
           scale: 1,
           duration,
           ease: reduced ? 'none' : 'power2.out',
           overwrite: 'auto',
         });
       });
+    };
+
+    /* Screen readers get no signal from data-active: the strips' visual expansion
+       is the whole point of the component. Announced only for deliberate actions
+       (click, keyboard focus) and never from pointermove, which would fire on every
+       column the cursor sweeps past. */
+    const deckStatus = deck.querySelector('.deck-status');
+    const announce = (idx) => {
+      if (!deckStatus) return;
+      if (idx === -1) {
+        deckStatus.textContent = 'All project strips collapsed.';
+        return;
+      }
+      const label = cards[idx].querySelector('.deck-card__label');
+      deckStatus.textContent = `${label ? label.textContent.trim() : 'Strip'} expanded.`;
     };
 
     const syncDeck = () => {
@@ -371,6 +389,7 @@
       selectedCardIndex = -1;
       hoveredCardIndex = -1;
       layoutDeck(-1, false);
+      announce(-1);
     };
 
     const ripple = () => {
@@ -380,6 +399,7 @@
       selectedCardIndex = -1;
       hoveredCardIndex = -1;
       syncDeck();
+      announce(-1);
       if (!window.gsap || prefersReducedMotion()) return;
       window.gsap.fromTo(
         cards,
@@ -462,6 +482,7 @@
         if (card.matches(':focus-visible')) {
           hoveredCardIndex = idx;
           syncDeck();
+          announce(idx);
         }
       });
 
@@ -476,6 +497,7 @@
         e.stopPropagation();
         selectedCardIndex = selectedCardIndex === idx ? -1 : idx;
         syncDeck();
+        announce(selectedCardIndex);
       });
     });
 
@@ -484,6 +506,7 @@
       if (selectedCardIndex !== -1 && !deck.contains(e.target)) {
         selectedCardIndex = -1;
         syncDeck();
+        announce(-1);
       }
     });
 
@@ -493,6 +516,7 @@
       if (e.key === 'Escape' && selectedCardIndex !== -1) {
         selectedCardIndex = -1;
         syncDeck();
+        announce(-1);
       }
     });
 
