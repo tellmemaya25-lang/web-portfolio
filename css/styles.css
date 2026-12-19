@@ -31,6 +31,7 @@
   --creed-bg: #000000;
   --creed-ink: #f5eeee;
   --deck-label-ink: #f1efef;
+  --deck-dash: rgba(26, 23, 23, 0.72);
   --texture-image: url('../assets/texture.jpg');
   --texture-repeat: repeat-x;
   --texture-size: max(100vw, 1280px) 100%;
@@ -101,6 +102,7 @@ html[data-theme='dark'] {
   --creed-bg: #000000;
   --creed-ink: #f5eeee;
   --deck-label-ink: #f1efef;
+  --deck-dash: rgba(245, 238, 238, 0.55);
   --texture-image: url('../assets/texture-dark.png');
   --texture-repeat: repeat;
   --texture-size: 10px 10px;
@@ -677,7 +679,11 @@ html:active-view-transition *::after {
 .card-deck {
   position: relative;
   width: 55.13vw;
-  height: min(75.03svh, 45vw);
+  /* Resting strips span the whole viewport in the redesign — they start at the
+     very top edge and bleed slightly past the fold, rather than sitting inside
+     the hero's content box. */
+  height: 100svh;
+  align-self: flex-start;
   flex-shrink: 0;
   z-index: 2;
   margin-right: calc(-1 * var(--hero-margin-right));
@@ -688,17 +694,19 @@ html:active-view-transition *::after {
   bottom: 0;
   width: 12.51%;
   background-color: var(--card-bg);
-  /* Redesign replaces the solid keyline with a dashed brick outline. Figma
-     specifies strokeWeight 5 with dash [12,12]; CSS border-style cannot set
-     dash length, so see the SVG note in the commit. */
-  border: clamp(1.5px, 0.32vw, 3px) dashed var(--accent);
+  /* Dashed keyline, BLACK at rest — the deck is entirely monochrome until
+     hover, the dashes included. Figma specifies strokeWeight 5 with dash
+     [12,12]; CSS border-style cannot set dash length, so the rhythm is
+     browser-default. Colour arrives via --accent on hover below. */
+  border: clamp(1.5px, 0.32vw, 3px) dashed var(--deck-dash);
   border-radius: 0;
   /* Children are absolutely positioned, so no flex box or padding needed. */
   overflow: hidden;
   padding: 0;
   transform-origin: center bottom;
   will-change: transform;
-  transition: background-color 0.28s ease, border-color 0.35s ease, box-shadow 0.3s ease;
+  transition: background-color 0.28s ease, border-color 0.4s ease, box-shadow 0.3s ease,
+    width 0.45s cubic-bezier(0.33, 1, 0.68, 1), left 0.45s cubic-bezier(0.33, 1, 0.68, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -743,12 +751,38 @@ html:active-view-transition *::after {
   transition: filter 0.35s ease;
 }
 
-/* Colour returns on hover/focus — that is what the strip's "HOVER ME" callout
-   in the redesign is pointing at. */
+/* --- Hover: B&W → colour. The "HOVER ME" callout in the redesign points at
+   exactly this transition. -----------------------------------------------
+   The expanded strip always lands in the same frame — the deck's left origin
+   at 41.45% growing to 53.84% wide (Figma: x 461 → 765 of 1024). Anchoring
+   every card to that one slot means the right-hand cards never expand off the
+   edge of the screen. */
+.deck-card:hover,
+.deck-card:focus-visible,
+.deck-card.is-selected {
+  left: 41.45%;
+  width: 53.84%;
+  border-color: var(--accent);
+  /* GSAP writes zIndex inline; only !important can lift an author rule over it,
+     and the expanded card must sit above its higher-numbered neighbours. */
+  z-index: 20 !important;
+}
+
 .deck-card:hover .deck-card__poster,
 .deck-card:focus-visible .deck-card__poster,
 .deck-card.is-selected .deck-card__poster {
   filter: none;
+}
+
+/* Siblings join in on colour once the deck is in play (matches the hovered
+   artboard, where the unexpanded strips are tinted too). :has() keeps this
+   from firing when the pointer is only over the container's empty space. */
+.card-deck:has(.deck-card:hover) .deck-card__poster {
+  filter: grayscale(0.35) sepia(0.1) contrast(1.02);
+}
+
+.card-deck:has(.deck-card:hover) .deck-card {
+  border-color: var(--accent);
 }
 
 /* Legibility scrim over the artwork, under the label. */
