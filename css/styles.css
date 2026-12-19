@@ -1376,11 +1376,17 @@ html[data-theme='dark'] .contact-modal__close:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  /* 520px caps the rendered width below the smallest source (600px), so the poster is
-     always DOWNSCALED, never upscaled: crisp at every viewport with the assets the repo
-     already ships. The originals were optimised 12.9MB -> 556KB at '760x1300>', so a
-     panel wider than ~760px would have to resample art that is no longer available. */
-  width: min(92vw, 520px);
+  /* The frame follows the artwork instead of imposing a constant on it. fit-content resolves to
+     the image's own derived width (see .lightbox__img) plus the mat, so a 2:3 print gets a
+     ~623px frame at 1080p while a 0.46 screenshot gets a ~431px one. One fixed 520px box could
+     only ever suit one of the two: the posters were width-bound and losing 20.8% of their detail,
+     while the phone shots sat inside it with 90px of empty mat at 1080p and up to 234px on a
+     1280x800 laptop. The native-width cap moved into the image formula, where it can be applied
+     per file instead of to the whole set. */
+  --lb-mat: 12px;
+  width: -webkit-fit-content;
+  width: fit-content;
+  max-width: min(94vw, 780px);
   max-height: calc(100svh - 40px);
   /* The caption MUST sit on a known surface, not on the scrim. Measured on the rendered
      lightbox (image-18.png): the blurred backdrop under the caption reads rgb(47, 40, 30),
@@ -1388,101 +1394,81 @@ html[data-theme='dark'] .contact-modal__close:hover {
      4.5:1, which is why the project name is invisible in the screenshot. Putting the caption
      inside a --card-bg panel makes the ratio deterministic in both themes: ink 15.56:1 and
      accent 7.88:1 (light), dark accent #f28b82 6.53:1. Mirrors .contact-modal__panel. */
-  padding: 12px;
+  padding: var(--lb-mat);
   background-color: var(--card-bg);
   border: 1.5px solid var(--card-border);
   border-radius: 16px;
   box-shadow: 0 28px 60px rgba(0, 0, 0, 0.28);
 }
 
-/* The image is the content here, so it gets real alt text (the strip's own <img> is
-   alt="" because it sits inside a labelled button). contain + max-height guarantees the
-   whole poster is visible without cropping at any aspect ratio. */
-/* The stage is the lens. Three stacked copies of ONE bitmap, each sized to the <img>'s own
-   box (the img defines that box, so contain/cover maths is never repeated here):
-
-   1. .lightbox__img      filtered to cyan (G+B) by #lb-ch-cyan
-   2. .lightbox__ca       the same pixels filtered to red by #lb-ch-r, screen-blended on top
-                          and scaled slightly up -> chromatic aberration
-   3. .lightbox__defocus  a blurred, radially masked copy -> soft corners, sharp centre
-
-   Screen-blending channel-isolated copies is exact addition, so at scale(1) layers 1+2
-   reproduce the original image bit-for-bit: the whole treatment is a pure function of the
-   offset and never reads as a colour tint. overflow:hidden clips the scaled-up copies to the
-   frame, and isolation:isolate keeps the screen blend inside this group instead of lighting up
-   the panel behind it. */
+/* The image IS the content, so it gets real alt text (the strip's own <img> is alt="" because it
+   sits inside a labelled button) and it renders unfiltered: one layer, exactly the pixels the file
+   stores. The framing is the stage's job, and the colour separation now sits on the MOUNT as
+   offset shadows painted outside the image box — red on one edge, cyan on the other, which is what
+   the channel-split overlay looked like, without a single photo pixel being altered. Shadows paint
+   behind the element, so with the mat around it they land on the mat. overflow:hidden is what makes
+   each frame's radius actually clip the art, and touch-action gives the horizontal axis to the
+   swipe while leaving vertical scrolling alone. */
 .lightbox__stage {
   position: relative;
-  isolation: isolate;
   overflow: hidden;
-  border-radius: 10px;
-  /* The swipe target. pan-y still lets a touch visitor scroll vertically; the horizontal axis
-     belongs to the carousel. */
+  border-radius: 3px;
+  box-shadow:
+    2px 0 0 rgba(255, 66, 66, 0.20),
+    -2px 0 0 rgba(0, 216, 255, 0.18),
+    0 18px 40px rgba(0, 0, 0, 0.30);
   touch-action: pan-y;
 }
 
 .lightbox__img {
   display: block;
-  width: 100%;
+  /* The frame size is derived, not declared. Three ceilings, and the file's own ratio decides
+     which one binds:
+
+       1. (100svh - 150px) x --lb-ar   the height the dialog can afford x the art's ratio. This
+          term normally wins, and it is why one formula serves both families: at 1080p,
+          930 x 0.667 = 623px for the posters and 930 x 0.462 = 431px for the screenshots.
+       2. min(94vw, 780px) - mat       the viewport's width, so nothing overflows on a phone.
+       3. --lb-nat                     the file's native width: never upscale. The originals were
+          optimised 12.9MB -> 556KB at '760x1300>', so there is no higher tier to resample and a
+          600px screenshot must not be blown up to fill a tall window.
+
+     --lb-ar / --lb-nat come from each slide's intrinsic size, which the deck already declares in
+     HTML, so they are data about the artwork rather than per-file magic numbers. */
+  width: min(
+    calc((100svh - var(--lb-chrome, 150px)) * var(--lb-ar, 0.667)),
+    calc(min(94vw, 780px) - 2 * var(--lb-mat, 12px) - 3px),
+    var(--lb-nat, 760px)
+  );
   height: auto;
-  /* 200 not 150: the control bar is a new row under the caption (~40px + gap). On 1080px that
-     still leaves 880px of height against a 744px natural fit, so the 600x1300 shots remain
-     height-bound exactly as before — nothing about the framing regressed. */
-  max-height: calc(100svh - 200px);
+  /* Fallback pair only. If a slide ever reported no usable intrinsic size, --lb-ar would default
+     to 0.667 and could otherwise yield an image taller than the dialog; these clamp it and
+     letterbox rather than distort. For the five real files neither term binds. */
+  max-height: calc(100svh - var(--lb-chrome, 150px));
   object-fit: contain;
+  border-radius: inherit;
 }
 
-.lightbox__ca {
-  position: absolute;
-  inset: 0;
-  background-image: var(--ca-src, none);
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  /* 1.004 moves the red channel ~1px at the frame edge (496/2 * 0.004): readable as lens
-     fringing, short of a misprint. 1.06 mid-transition is ~15px, the deliberate refocus beat. */
-  transform: scale(1.004);
-  mix-blend-mode: screen;
-  pointer-events: none;
-  display: none;
-}
 
-.lightbox__defocus {
-  position: absolute;
-  inset: -24px;
-  background-image: var(--ca-src, none);
-  /* The subtraction is the whole trick: inset:-24px already makes this box 48px wider than the
-     frame, so background-size must SHRINK by 48px to land back on the img's exact w x h,
-     centred. Get this sign wrong and the copy is 8% oversized — visibly misregistered against the
-     sharp centre. The oversize exists because blur(7px) otherwise pulls transparent pixels in at
-     the box edge and paints a dark seam exactly where the mask is strongest; 24px of real image
-     on every side covers its kernel, and overflow:hidden clips what hangs outside. */
-  background-size: calc(100% - 48px) calc(100% - 48px);
-  background-position: center;
-  background-repeat: no-repeat;
-  filter: blur(7px) saturate(1.06);
-  display: none;
-  /* transparent through the middle, opaque at the rim: only the corners lose sharpness, which
-     is where a fast lens actually loses it. Prefixed because Safari still needs -webkit-. */
-  -webkit-mask-image: radial-gradient(72% 56% at 50% 50%, transparent 52%, #000 100%);
-  mask-image: radial-gradient(72% 56% at 50% 50%, transparent 52%, #000 100%);
-  pointer-events: none;
-}
 
-/* Applied on open AND on every step, restarted from JS by dropping the class, forcing a reflow
-   and re-adding it. Direction-aware: stepping forward drifts left, back drifts right. Under
-   prefers-reduced-motion no animation is declared at all, and the faint resting CA/defocus
-   survive because they are a colour treatment, not motion. */
+
+/* Applied on open AND on every step, restarted from JS by dropping the class, forcing a reflow and
+   re-adding it. Direction-aware: stepping forward drifts in from the right, back from the left.
+   Under prefers-reduced-motion no animation is declared at all, and the static frame is what
+   remains — the photo is untouched either way, because the only photo-affecting term here is the
+   blur, and it ends at blur(0). */
 @media (prefers-reduced-motion: no-preference) {
   .lightbox.is-focusing .lightbox__stage {
-    animation: lb-focus 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    /* Two animations, one element: the de-blur ramp and the mount's colour separation share the
+       same cubic so they settle together. lb-fringe widens the separation to 9px and pulls it
+       back to 2px — the beat survives the removal of the overlay, it just never crosses into the
+       pixels again. */
+    animation: lb-focus 620ms cubic-bezier(0.22, 1, 0.36, 1) both,
+      lb-fringe 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .lightbox.is-focusing.is-back .lightbox__stage {
-    animation-name: lb-focus-back;
-  }
-
-  .lightbox.is-focusing .lightbox__ca {
-    animation: lb-ca 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-name: lb-focus-back, lb-fringe;
   }
 }
 
@@ -1496,9 +1482,20 @@ html[data-theme='dark'] .contact-modal__close:hover {
   to   { opacity: 1;    transform: translateX(0) scale(1);         filter: blur(0); }
 }
 
-@keyframes lb-ca {
-  from { transform: scale(1.06); }
-  to   { transform: scale(1.004); }
+@keyframes lb-fringe {
+  from {
+    box-shadow:
+      9px 0 0 rgba(255, 66, 66, 0.34),
+      -9px 0 0 rgba(0, 216, 255, 0.30),
+      0 18px 40px rgba(0, 0, 0, 0.30);
+  }
+
+  to {
+    box-shadow:
+      2px 0 0 rgba(255, 66, 66, 0.20),
+      -2px 0 0 rgba(0, 216, 255, 0.18),
+      0 18px 40px rgba(0, 0, 0, 0.30);
+  }
 }
 
 /* Control bar: prev / counter + dots / next, UNDER the art rather than over it. The panel is
@@ -1574,30 +1571,27 @@ html[data-theme='dark'] .contact-modal__close:hover {
   background-color: var(--accent);
 }
 
-/* The lens is opt-in: JS sets .has-lens only after both filter defs resolve, so a browser that
-   cannot reference url(#id) from a filter shows the plain poster rather than a poster with a red
-   duplicate screen-blended across it. Same three declarations, re-armed. */
-.lightbox.has-lens .lightbox__img {
-  filter: url(#lb-ch-cyan);
+/* Two frame languages, chosen from the file's aspect ratio rather than from its name: the 2:3
+   works are prints, the 0.46 works are screens. A photograph wants a tight square mount and a
+   contact shadow; a screenshot already IS a rounded screen, so giving it the device's own corner
+   radius reads as intentional matting instead of a clipped image. The inset shadows stay inside
+   the 2px that the stage's own radius already rounds away, so no artwork is hidden. */
+.lightbox[data-frame='print'] .lightbox__stage {
+  border-radius: 3px;
 }
 
-.lightbox.has-lens .lightbox__ca {
-  display: block;
-  filter: url(#lb-ch-r);
+.lightbox[data-frame='print'] .lightbox__img {
+  box-shadow: inset 0 0 0 1px rgba(26, 23, 23, 0.18);
 }
 
-.lightbox.has-lens .lightbox__defocus {
-  display: block;
+.lightbox[data-frame='screen'] .lightbox__stage {
+  border-radius: 22px;
 }
 
-/* Referenced by url(#id), so the host <svg> must not occupy layout. */
-.lightbox__filters {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
+.lightbox[data-frame='screen'] .lightbox__img {
+  box-shadow: inset 0 0 0 1px rgba(245, 238, 238, 0.16),
+    inset 0 0 0 2px rgba(26, 23, 23, 0.22);
 }
-
 .lightbox__caption {
   display: flex;
   align-items: baseline;
