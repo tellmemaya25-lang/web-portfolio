@@ -755,55 +755,35 @@ html:active-view-transition *::after {
 .deck-card--4 { left: 58.5%; height: 97.67%; z-index: 4; }
 .deck-card--5 { left: 78%;   height: 100%;   z-index: 5; }
 
-/* --- Hovered state: the strip expands LEFT into the deck's left frame ------
-   Figma: x 461 -> 765 of 1024, i.e. left 0% of the container at 53.84% wide.
-   Whichever strip is hovered takes that frame, so hovering PHOTOGRAPHY slides
-   it left to where POSTER DESIGN sits, and the strips it displaces re-form at
-   the artboard's 11.51% pitch on the right, keeping their order. All five drop
-   the vertical stagger and align to the deck's full height.
+/* --- Hovered state: grow LEFT in place, nothing else moves ---------------
+   Only the hovered strip changes geometry. It widens to the artboard's 53.84%
+   (Figma x 461 -> 765 of 1024) while HOLDING ITS OWN RIGHT EDGE, so its left
+   edge runs back through the deck: hovering PHOTOGRAPHY (right edge 61%) lands
+   its left edge on 7.16%, which is inside POSTER DESIGN's column. That is the
+   "expand to the left" behaviour without the images trading places — the other
+   four strips keep their resting left and width and simply slide underneath.
 
-   Written per index because CSS cannot express "the n-th slot after removing
-   the hovered card". Geometry lives here rather than in JS so the interaction
-   survives a GSAP hiccup; main.js only drives stacking and the ripple. */
-.card-deck:has(.deck-card:hover) .deck-card,
-.card-deck:has(.deck-card.is-selected) .deck-card {
-  height: 100%;
-}
+   The lefts below are max(0, rest right edge - 53.84%) with the rest row at
+   lefts 0 / 19.5 / 39 / 58.5 / 78 and width 22%. Strips 1 and 2 clamp at 0
+   because their right edge is closer to the origin than the expanded width, so
+   they grow outward instead — nothing is ever pushed off the deck.
 
-/* hovered: POSTER DESIGN */
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
+   Per-index values because CSS cannot evaluate max() against a percentage it is
+   also defining here. */
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--1,
+.deck-card--1.is-active { left: 0; width: 53.84%; }
 
-/* hovered: VIDEO EDITING */
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--2,
+.deck-card--2.is-active { left: 0; width: 53.84%; }
 
-/* hovered: PHOTOGRAPHY */
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--3,
+.deck-card--3.is-active { left: 7.16%; width: 53.84%; }
 
-/* hovered: MOBILE DEV */
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--4,
+.deck-card--4.is-active { left: 26.66%; width: 53.84%; }
 
-/* hovered: WEB DESIGN */
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 87.50%; width: 12.51%; }
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--5,
+.deck-card--5.is-active { left: 46.16%; width: 53.84%; }
 
 /* Poster artwork fills the card. The design's strips are cropped frames of
    much taller posters, so cover + top-anchor keeps the title block and faces
