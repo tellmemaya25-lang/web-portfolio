@@ -260,7 +260,7 @@
    * Rest state stays 100% faithful to Light mode.png; hover peeks and fans
    * neighbors gently; click locks/releases a focused card.
    */
-  function initCardDeck() {
+  function initCardDeck(onReveal) {
     const deck = document.getElementById('works');
     const cards = deck ? Array.from(deck.querySelectorAll('.deck-card')) : [];
     if (!deck || cards.length === 0) {
@@ -370,7 +370,8 @@
         return;
       }
       const label = cards[idx].querySelector('.deck-card__label');
-      deckStatus.textContent = `${label ? label.textContent.trim() : 'Strip'} expanded.`;
+      deckStatus.textContent =
+        `${label ? label.textContent.trim() : 'Strip'} expanded. Activate again for the full poster.`;
     };
 
     const syncDeck = () => {
@@ -495,6 +496,15 @@
 
       card.addEventListener('click', (e) => {
         e.stopPropagation();
+        /* Two-step activation: the first click pins the strip open (needed on touch, where
+           there is no hover to preview with), the second opens the full poster. Purely
+           additive — nothing that used to happen on a click was removed — because the strip
+           is a 0.53-aspect window and the 760x1140 art is 0.667, so a revealed strip still
+           hides 20.8% of the poster's width and the tall posters ~12% of their height. */
+        if (selectedCardIndex === idx && typeof onReveal === 'function') {
+          onReveal(idx, card);
+          return;
+        }
         selectedCardIndex = selectedCardIndex === idx ? -1 : idx;
         syncDeck();
         announce(selectedCardIndex);
@@ -717,6 +727,103 @@
   /**
    * Initializes the minimalist Contact dialog with accessible focus handling and GSAP motion.
    */
+  /**
+   * Full-poster lightbox.
+   *
+   * Answers the geometry limit measured in DECK-REVEAL-PLAN.md Part B: inside the deck a
+   * revealed strip can show at most 79.2% of a 760x1140 poster's width on a 16:9 desktop,
+   * and closing that gap would have meant a 68% frame and collapsed strips of 8.0%. Instead
+   * of choosing a loser, the whole poster is shown at 1:1 in a dialog. No extra bytes: the
+   * <img> is pointed at the same URL the strip already decoded.
+   *
+   * Conventions are deliberately copied from initContactModal() below — hidden attribute plus
+   * [hidden] display:none, role=dialog/aria-modal, body.modal-open scroll lock, focus restore
+   * to the trigger, GSAP entrance gated on prefers-reduced-motion — so the page has one modal
+   * language rather than two.
+   */
+  function initPosterLightbox(onClose) {
+    const box = document.getElementById('poster-lightbox');
+    const img = document.getElementById('poster-lightbox-img');
+    const title = document.getElementById('poster-lightbox-title');
+    const project = document.getElementById('poster-lightbox-project');
+    const closeBtn = document.getElementById('poster-lightbox-close');
+    const backdrop = box ? box.querySelector('.lightbox__backdrop') : null;
+    const panel = box ? box.querySelector('.lightbox__panel') : null;
+
+    if (!box || !img || !closeBtn) {
+      return { open: () => {}, close: () => {}, isOpen: () => false };
+    }
+
+    const cards = Array.from(document.querySelectorAll('#works .deck-card'));
+    let lastFocusedBeforeLightbox = null;
+
+    const isOpen = () => !box.hidden;
+
+    const open = (idx, triggerEl) => {
+      const card = cards[idx];
+      if (!card || isOpen()) return;
+      const poster = card.querySelector('.deck-card__poster');
+      // One source of truth for the naming: split the button's own aria-label,
+      // "Photography — Mr and Ms CCS Week, Gryffindor".
+      const parts = (card.getAttribute('aria-label') || '').split(' \u2014 ');
+      img.src = poster ? poster.currentSrc || poster.src : '';
+      if (poster) {
+        // Carry the intrinsic size the strip already declares, so the panel has its final
+        // aspect before the decode lands and nothing reflows under the entrance animation.
+        img.width = poster.width;
+        img.height = poster.height;
+      }
+      // Here the image IS the content, so it needs real alt text. Inside a strip the same
+      // file is alt="" because the button is already labelled.
+      img.alt = card.getAttribute('aria-label') || 'Project poster';
+      if (title) title.textContent = parts[0] || '';
+      if (project) project.textContent = parts.slice(1).join(' \u2014 ') || '';
+      lastFocusedBeforeLightbox = triggerEl || document.activeElement;
+      box.hidden = false;
+      box.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+      if (!prefersReducedMotion() && window.gsap && backdrop && panel) {
+        window.gsap.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' });
+        window.gsap.fromTo(
+          panel,
+          { opacity: 0, scale: 0.96 },
+          { opacity: 1, scale: 1, duration: 0.3, ease: 'power3.out' }
+        );
+      }
+      // Focus the dialog itself, not the button: the container is aria-labelledby, so the
+      // poster's name is announced on open.
+      window.setTimeout(() => box.focus(), 40);
+    };
+
+    const close = () => {
+      if (!isOpen()) return;
+      box.hidden = true;
+      box.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('modal-open');
+      if (
+        lastFocusedBeforeLightbox &&
+        typeof lastFocusedBeforeLightbox.focus === 'function'
+      ) {
+        lastFocusedBeforeLightbox.focus();
+      }
+      lastFocusedBeforeLightbox = null;
+      if (typeof onClose === 'function') onClose();
+    };
+
+    closeBtn.addEventListener('click', close);
+    if (backdrop) backdrop.addEventListener('click', close);
+    // The dialog holds exactly one control, so Tab wraps to it instead of escaping behind
+    // the backdrop.
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        closeBtn.focus();
+      }
+    });
+
+    return { open, close, isOpen };
+  }
+
   function initContactModal(onClose) {
     const modal = document.getElementById('contact-modal');
     const panel = modal ? modal.querySelector('.contact-modal__panel') : null;
@@ -903,7 +1010,7 @@
   /**
    * Wires navigation links, brand logo micro-motion, CTA pill, and Escape key handling.
    */
-  function initNavigation(deck, modal) {
+  function initNavigation(deck, modal, lightbox) {
     const navLinks = Array.from(document.querySelectorAll('.nav-link'));
     const brand = document.getElementById('nav-brand');
     const brandImg = brand ? brand.querySelector('.nav-brand__img') : null;
@@ -985,7 +1092,12 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (modal.isOpen()) {
+        /* Ordered outermost-inward, so one press undoes exactly one thing: dismiss the
+           poster, else the contact form, else the pinned strip. close() on the lightbox
+           already releases the deck lock through its onClose. */
+        if (lightbox && lightbox.isOpen()) {
+          lightbox.close();
+        } else if (modal.isOpen()) {
           modal.close();
         } else {
           deck.reset();
@@ -1001,12 +1113,16 @@
   function bootstrap() {
     let navApi = null;
     initMascot();
-    const deck = initCardDeck();
+    let deck = null;
+    // Late-bound: deck is initialised just below, and reset() is only ever reached from a
+    // click, by which time it exists.
+    const lightbox = initPosterLightbox(() => deck && deck.reset());
+    deck = initCardDeck((idx, el) => lightbox.open(idx, el));
     const modal = initContactModal(() => {
       if (navApi) navApi.clearActive();
     });
     initStaggerText();
-    navApi = initNavigation(deck, modal);
+    navApi = initNavigation(deck, modal, lightbox);
   }
 
   /**

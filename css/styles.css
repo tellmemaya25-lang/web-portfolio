@@ -1333,6 +1333,118 @@ html[data-theme='dark'] .contact-modal__close:hover {
 }
 
 /* ==========================================================================
+   Full-poster lightbox
+   Opened when a pinned deck strip is activated again. Mirrors .contact-modal's
+   conventions deliberately (fixed inset, z-index 60, --modal-backdrop, body.modal-open
+   scroll lock, hidden attribute + display:none) so there is one modal language on the
+   page rather than two.
+
+   Why a lightbox instead of a wider strip: the reveal frame is 0.53 in aspect while the
+   760x1140 posters are 0.667, so under object-fit:cover the strip can only ever show
+   79.2% of a poster's width on a 16:9 desktop — full width inside the deck would need a
+   68% frame (60% of the deck) and the collapsed strips would fall to 8.0%. Here nothing
+   competes: the deck keeps the artboard's 53.84% frame and the 10% neighbour floor, and
+   the whole poster appears at 1:1.
+   ========================================================================== */
+.lightbox[hidden] {
+  display: none;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.lightbox__backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: var(--modal-backdrop);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.lightbox__panel {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* 520px caps the rendered width below the smallest source (600px), so the poster is
+     always DOWNSCALED, never upscaled: crisp at every viewport with the assets the repo
+     already ships. The originals were optimised 12.9MB -> 556KB at '760x1300>', so a
+     panel wider than ~760px would have to resample art that is no longer available. */
+  width: min(92vw, 520px);
+  max-height: calc(100svh - 40px);
+}
+
+/* The image is the content here, so it gets real alt text (the strip's own <img> is
+   alt="" because it sits inside a labelled button). contain + max-height guarantees the
+   whole poster is visible without cropping at any aspect ratio. */
+.lightbox__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100svh - 150px);
+  object-fit: contain;
+  background-color: var(--card-bg);
+  border: 1.5px solid var(--card-border);
+  border-radius: 12px;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.28);
+}
+
+.lightbox__caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.lightbox__discipline {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.lightbox__project {
+  font-size: 0.8rem;
+  opacity: 0.72;
+  text-align: right;
+}
+
+.lightbox__close {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--card-border);
+  border-radius: 50%;
+  background-color: var(--card-bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lightbox__close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.lightbox__close:hover {
+  color: var(--accent);
+}
+
+/* ==========================================================================
    About Me — Light mode v2
    Figma node 129:420 (1024x1077). The hero occupies the first 486px; this
    section is the remaining 591px. Artboard grid: 5 columns x 174px,

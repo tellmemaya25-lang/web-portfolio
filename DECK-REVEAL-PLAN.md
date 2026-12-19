@@ -248,3 +248,68 @@ one — `boxAspect ≥ --img-r`, i.e. zero width crop.
    **D** needs new artwork; and doing nothing leaves a 20.8% width crop on 16:9 desktops.
 2. If B: is an empty band of up to 13.4% above the revealed strip acceptable, and may I animate its
    height? Both are standing-rule deviations, so I want them in writing before touching it.
+
+---
+
+# PART C — Resolved with a lightbox instead of a wider frame
+
+## C1. Why this beats A/B/C from Part B
+
+Part B ended on a forced choice: full width *or* the 10% neighbour floor. A lightbox removes the
+choice, because inside a dialog the image no longer competes with four siblings for a fixed-width
+deck. What that buys, measured:
+
+| | deck reveal today | lightbox |
+|---|---|---|
+| poster width shown (16:9 desktop) | 79.2% | **100%** |
+| poster height shown (strips 4–5) | 87.4% | **100%** |
+| cost to the collapsed strips | — floor 10% | **none, geometry untouched** |
+| extra bytes on the wire | — | **0** (same already-decoded URL) |
+| artboard's 53.84% frame | — | **kept exactly** |
+
+## C2. Interaction, chosen to be purely additive
+
+**First** activation of a strip pins it open (unchanged — that is what makes the deck usable on
+touch, where there is no hover to preview with). **Second** activation of the already-pinned strip
+opens the poster. Nothing that a click used to do was removed, so this cannot regress the Part A
+geometry or the pin semantics `reset()`/`ripple()` depend on.
+
+Escape unwinds one layer per press, outermost first: poster → contact form → pinned strip. The
+existing chain in `initNavigation()` already did modal-then-deck; the lightbox is simply prepended.
+Closing the poster releases the pin through `onClose`, so the deck is back at rest.
+
+`initCardDeck(onReveal)` and `initPosterLightbox(onClose)` are wired late-bound in `bootstrap()`
+to keep the two from depending on each other at construction time.
+
+## C3. Conventions deliberately copied from the contact dialog
+
+`role="dialog"` + `aria-modal` + `aria-labelledby`, `hidden` attribute plus a scoped
+`.lightbox[hidden] { display: none }` (the generic `[hidden]` loses to `display: grid`),
+`z-index: 60`, `--modal-backdrop`, the `body.modal-open` scroll lock, focus restore to the trigger,
+and a GSAP entrance gated on `prefers-reduced-motion`. One modal language, not two.
+
+Naming has one source of truth: the caption is the strip button's own `aria-label` split on the em
+dash — `Photography — Mr and Ms CCS Week, Gryffindor` → discipline + project. No duplicated strings
+in HTML or JS, so renaming a project stays a one-place edit.
+
+Alt text flips meaning between the two contexts, on purpose: inside a strip the poster is
+`alt=""` (the button is already labelled); in the dialog the image **is** the content, so it carries
+the label. `width`/`height` are copied from the strip's declared intrinsic size at open, so the
+panel never reflows mid-animation.
+
+## C4. Limits of this approach
+
+- **Panel is `min(92vw, 520px)`** — deliberately below the smallest source (600px wide), so the
+  poster is always downscaled, never resampled up. Going larger needs bigger masters: the five
+  files were optimised 12.9MB → 556KB at `-resize '760x1300>'`, and the originals are not in the
+  repo, so nothing above ~760px wide can be shown without a fresh export from Figma/the source PSDs.
+- **Second-click discovery.** A first-time visitor sees one click pin the strip and must click
+  again. Mitigated in the `role="status"` live region ("Photography expanded. Activate again for
+  the full poster."), but that is screen-reader-only. A visible hint on the pinned strip is the
+  obvious follow-up if it tests poorly — and note the HOVER ME callout already occupies that strip.
+- **Not a shared-element morph.** The poster jumps to the dialog rather than growing out of the
+  strip. Doing it properly means `view-transition-name` per card with the strip's own `<img>`
+  hidden during the transition — the API is already used for the theme toggle, so the pattern is
+  in the codebase, but it is a separate, riskier pass.
+- Still unverified in a browser: 73 static checks pass across the three gates, but the focus
+  order, the GSAP entrance and the caption split need one look on the live preview.
