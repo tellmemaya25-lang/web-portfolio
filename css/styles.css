@@ -26,7 +26,9 @@
   --bg-base: #f6f5f3;
   --about-bg: #f7f4ee;
   --wordmark-stroke: rgba(26, 23, 23, 0.16);
-  --creed-bg: #1a1717;
+  /* #000 matches the portrait's backdrop exactly, so the two read as one
+     continuous mass. */
+  --creed-bg: #000000;
   --creed-ink: #f5eeee;
   --texture-image: url('../assets/texture.jpg');
   --texture-repeat: repeat-x;
@@ -89,8 +91,10 @@ html[data-theme='dark'] {
   --bg-base: #0d0b0b;
   --about-bg: #141212;
   --wordmark-stroke: rgba(245, 238, 238, 0.14);
-  --creed-bg: #f5eeee;
-  --creed-ink: #1a1717;
+  /* Stays black in dark mode too — an inverted light bar would slice a hard
+     seam straight through the bottom of the portrait. */
+  --creed-bg: #000000;
+  --creed-ink: #f5eeee;
   --texture-image: url('../assets/texture-dark.png');
   --texture-repeat: repeat;
   --texture-size: 10px 10px;
@@ -1071,29 +1075,43 @@ html[data-theme='dark'] .contact-modal__close:hover {
   grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.28fr) minmax(0, 0.9fr);
   align-items: end;
   gap: clamp(20px, 3.4vw, 48px);
-  padding: clamp(44px, 8vw, 92px) var(--hero-margin-right) clamp(28px, 4vw, 56px) var(--hero-margin-left);
+  /* No bottom padding: the portrait must reach the closing strip. The text
+     columns get their own offset instead. */
+  padding: clamp(44px, 8vw, 92px) var(--hero-margin-right) 0 var(--hero-margin-left);
 }
 
+.about__copy,
+.roles {
+  padding-bottom: clamp(28px, 4vw, 56px);
+}
+
+/* The portrait has a pure-black (#000) background, so it is presented as an
+   unframed bleed rather than a card: it sits flush against the closing strip,
+   which is also #000, and the two merge with no visible seam. Do not add
+   border-radius or a background here — that reintroduces the edge. */
 .about__portrait {
   position: relative;
   z-index: 3;
   margin: 0;
-  aspect-ratio: 611 / 827;
-  border-radius: 14px;
-  overflow: hidden;
-  background-color: var(--card-bg);
-  border: 1.5px dashed var(--wordmark-stroke);
+  align-self: end;
+  line-height: 0;
 }
 
 .about__portrait img {
   width: 100%;
-  height: 100%;
+  height: auto;
+  display: block;
+  /* Native 832x1244 is taller than the design's 611x827 slot; top-aligning
+     keeps the head and hands in frame if the column ever clips. */
   object-fit: cover;
+  object-position: top center;
 }
 
-/* Until the real photo is exported from Figma, hide the broken-image icon. */
-.about__portrait.is-missing img {
-  display: none;
+/* Only shown when assets/portrait.jpg is absent. */
+.about__portrait.is-missing {
+  min-height: 220px;
+  border: 1.5px dashed var(--wordmark-stroke);
+  border-radius: 14px;
 }
 
 .about__portrait-fallback {
