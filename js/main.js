@@ -759,14 +759,13 @@
      pinned underneath while the dialog is up. Five ways to move: on-screen arrows, ArrowLeft /
      ArrowRight, Home / End, a horizontal swipe, and Escape to leave.
 
-     The lens treatment is two layers of the SAME bitmap plus a third blurred copy. The <img> is
-     reduced to its cyan channels by #lb-ch-cyan and a red-only copy (#lb-ch-r) is screen-blended
-     over it at scale(1.004). Screen-blending channel-isolated copies is exact addition, so at
-     scale(1) the two recombine to the original pixels; scaling the red layer up displaces it by a
-     distance that grows with radius, which is how transverse chromatic aberration behaves in a
-     real lens. Opening and every step sweep that scale down from 1.06 while the stage pulls out
-     of blur(16px), so a poster visibly comes into focus. .has-lens is applied only when both
-     filter defs resolve, so the fallback is a plain poster, never a red-washed one. */
+     The photo is not an effect surface: no filter, no blend, no duplicate layer over it, so it
+     renders exactly the bytes the file stores. The chromatic aberration is still there, but as a
+     pair of offset box-shadows on the stage, which paint BEHIND the frame -- red pokes out on the
+     right, cyan on the left, and because the shadows carry no blur and no spread they cannot wrap
+     onto the top and bottom edges or tuck under the image. Opening and every step sweep that
+     separation from 10px back to 3px while the stage pulls out of blur(16px), so a poster still
+     visibly comes into focus, now with nothing sitting on it at rest. */
   function initPosterLightbox(onClose) {
     const box = document.getElementById('poster-lightbox');
     const img = document.getElementById('poster-lightbox-img');
@@ -800,9 +799,6 @@
     }
     const ticks = dots ? Array.from(dots.children) : [];
 
-    if (['lb-ch-r', 'lb-ch-cyan'].every((id) => document.getElementById(id))) {
-      box.classList.add('has-lens');
-    }
     if (!carousel) {
       if (prevBtn) prevBtn.hidden = true;
       if (nextBtn) nextBtn.hidden = true;
@@ -831,11 +827,6 @@
         discipline: parts[0] || '',
         project: parts.slice(1).join(' \u2014 ') || ''
       };
-    };
-
-    const paintLayer = (sel, url) => {
-      const el = stage ? stage.querySelector(sel) : null;
-      if (el) el.style.setProperty('--ca-src', url ? `url("${url}")` : 'none');
     };
 
     // Restart a CSS animation: drop the class, force a reflow, re-add it. Without the reflow the
@@ -868,8 +859,6 @@
         img.width = slide.w;
         img.height = slide.h;
       }
-      paintLayer('.lightbox__ca', slide.src);
-      paintLayer('.lightbox__defocus', slide.src);
       if (title) title.textContent = slide.discipline;
       if (project) project.textContent = slide.project;
       // A live counter, so arrow-key and swipe steps are announced the same as a click's.

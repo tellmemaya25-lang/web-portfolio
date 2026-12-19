@@ -2,11 +2,14 @@
 
 Parts A and B were the geometry questions. **Part C shipped the answer that beat them
 (a lightbox).** Part D is the research into presenting the five works themselves, and it
-found one real defect plus one cheap win, and Part E is what came of acting on it.
+found one real defect plus one cheap win. Part E is what came of acting on it; Part F was then
+**reverted** on request, and Part G is the version that shipped instead.
 
 > **Status.** A, B, C are done. D1 (caption contrast) **shipped** in `a64a955`. **Part E shipped**
-> (one-click activation, the carousel, the lens treatment). Everything else in D remains a
-> **proposal, not applied** — D2 and D3 are still awaiting a go-ahead.
+> (one-click activation, the carousel). **Part F shipped then reverted** (`c5b8a07` → `001e9bf`):
+> its aspect-derived frame was undone and stays undone, so D2 is an open item again. **Part G
+> shipped** — the chromatic aberration is off the photo and lives on its left and right edges.
+> Everything else in D remains a **proposal, not applied** — D2, D3 and D4 await a go-ahead.
 
 ---
 
@@ -234,6 +237,10 @@ press escapes onto the page behind.
 
 ## E3. Blur and chromatic aberration
 
+> **Modified by Part G:** the channel-split overlay and the defocus duplicate were taken off the
+> photograph and the separation became two side bands. E1 (one click) and E2 (the carousel) below
+> stand exactly as written.
+
 The effect is **two layers of one bitmap**, not a recolour. `#lb-ch-cyan` reduces the `<img>` to its
 green+blue channels; `#lb-ch-r` draws the same pixels red-only, screen-blended, at `scale(1.004)`.
 Screen-blending channel-isolated copies is exact addition, so **at scale(1) the two recombine to the
@@ -281,3 +288,93 @@ cancel out.
   unrequested size change on top makes it harder to tell which one you are reacting to.
 * **Device frames for `daymark` / `ccs-pos`** and the `Web design` label contradiction (D4) — need
   new source art, so they are yours to produce.
+
+---
+
+# Part G — the aberration lives on the sides, not on the photo (shipped)
+
+## G1. Where this sits
+
+After the undo (`001e9bf`) the dialog was back to Part E: a channel-split red copy screen-blended
+**across** the artwork, plus a blurred duplicate over its corners. This asks for the middle ground —
+keep the chromatic aberration, take it off the pixels. The framing work from Part F was *not*
+re-applied: the panel is still the fixed `min(92vw, 520px)` box, so D2 remains open on purpose.
+
+Removed: `.lightbox__ca`, `.lightbox__defocus`, both `feColorMatrix` defs, the `--ca-src` plumbing,
+the `lb-ca` scale keyframes, the `.has-lens` capability gate, and `isolation: isolate` on the stage
+(it existed only to contain the screen blend). The `<img>` now has no `filter` at rest *or* in
+transition-end state, and no duplicate is painted over it.
+
+The defocus copy went with the aberration rather than being argued about separately: it was a
+`blur(7px)` duplicate masked over the photo's corners, which is a filter on the photo by any
+reading of the request. If that one was meant to stay, it is additive and isolated — one element,
+two rules.
+
+## G2. Why shadows are the only honest mechanism here
+
+The separation is now two `box-shadow`s on the stage: `3px 0 0` red and `-3px 0 0` cyan.
+
+A shadow paints **behind** its element, so it can never tint the artwork no matter how it is
+styled. The constraints that make it strictly *left and right*:
+
+| term | value | why it must be that |
+|---|---|---|
+| offset-y | `0` | any vertical offset would show above/below the frame instead of beside it |
+| blur | `0` | blur wraps the colour around the top and bottom edges, breaking "sides only" |
+| spread | `0` | a positive spread would tuck the colour under the image's own edge |
+| offset-x | ±3px rest, ±10px mid-sweep | the band itself; opposite signs = one red side, one cyan side |
+
+`lb-fringe` sweeps 10px → 3px on open and on every step, so the beat survives; `lb-focus` still
+de-blurs the stage from `blur(16px)` and ends at `blur(0)`, so the settled poster is the file. The
+widest sweep (10px) is kept under the panel's 12px mat (`C3` asserts it) so the fringe is never
+clipped and never reaches past the dialog's edge.
+
+## G3. A measurement error worth recording
+
+I first checked perceptibility with WCAG contrast ratios, and the gate failed: cyan on the light mat
+came out at **1.18:1**. Pushing the alpha to 0.32 only reached 1.22:1. The instrument was wrong, not
+the colour. WCAG ratios measure **relative luminance**, and a bright cyan `(0,216,255)` against a
+pale mat `(245,238,238)` is close to luminance-neutral by construction — while being unambiguously
+visible, because the difference is **hue**.
+
+Switched to CIE76 distance (ΔE), with ~1 as a just-noticeable difference and 20+ for a band meant to
+be read at a glance:
+
+| theme | red ΔE | cyan ΔE | gap |
+|---|---|---|---|
+| light mat | 25.2 | **24.7** | 0.6 |
+| dark mat | 31.8 | **31.4** | 0.4 |
+
+That is why cyan carries alpha 0.32 against red's 0.30: at equal alpha the light-theme gap is 4.7 ΔE,
+and cyan is the one that disappears. `verify_sidefringe.py` B11–B14 hold the ΔE floors, the parity,
+and the luminance numbers alongside them so nobody re-tunes this by WCAG again.
+
+## G4. Verification
+
+New gate `/tmp/verify_sidefringe.py`, 43 checks: A1–A10 the absence of anything on the photo (no
+filter, no `url(#)`, no overlay selector or element, no blend, no animation or transform targeting
+`.lightbox__img`); B1–B14 a real CSS shadow **tokenizer** — not a text match — asserting three
+shadows, the pair's `y=0 blur=0 spread=0`, opposite and equal magnitudes, red-right/cyan-left, the
+neutral depth shadow, and the ΔE numbers; C1–C5 the 10→3px sweep, its match to the resting offset,
+mat containment, and that only `box-shadow` animates; D1–D6 blur only where it does not rest on the
+photo, one animation rule, gated on `no-preference`; E1–E8 that the revert stayed reverted (fixed
+520px panel, no `--lb-ar`/`fit-content`, caption still on a solid surface, carousel untouched,
+v43/v18). The jsdom harness is re-pointed too (88 checks): the stage holds the photo **alone** across
+a full open → step → close → reopen cycle, no capability class is set, no inline style ever lands on
+the image, and a second instance still works with the filter defs deleted outright — there is now no
+reference that can fail to resolve, which is what `.has-lens` used to guard.
+
+**212 checks pass.** Two gate bugs surfaced while writing it, both mine: a shadow regex that assumed
+`0px` where CSS allows unitless `0` (and a follow-on check that passed *vacuously* on the resulting
+empty list, now guarded by an explicit count), and a colour-composite arithmetic I did in my head
+before measuring — which is exactly how the WCAG-vs-ΔE mistake got caught.
+
+## G5. Still open
+
+* **The fringe is 3px at rest.** Deliberate — it should read as a lens, not a border. If it is too
+  subtle, the number to change is the resting offset in `.lightbox__stage` *and* the `to` frame of
+  `lb-fringe` (they must stay equal; `C2` asserts it). 4–5px is still inside the 12px mat.
+* **D2/D3/D4 from Part D** remain untouched by this: the fixed frame, the `ccs-pos` crop, and the
+  device frames.
+* No browser here, so the sweep's *feel* (10 → 3px over 720ms against the 620ms de-blur) is timing I
+  computed, not saw.
