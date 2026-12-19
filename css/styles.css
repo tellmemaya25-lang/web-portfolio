@@ -49,12 +49,16 @@
   --muted: #706a6a;
   --border-ink: #1a1a1a;
 
-  --accent: #f68e8e;
-  --accent-hover: #f27e7e;
-  --btn-text: #1a1717;
-  --btn-text-hover: #f5eeee;
-  --stagger-highlight: #e46c6c;
-  --o-logo-clone-shadow: rgba(246, 142, 142, 0.35);
+  /* Redesign accent: sampled as #9A3333 from the Contact me pill in the v2
+     screenshot and confirmed against Figma node 130:1046 fill rgb(154,51,51). */
+  --accent: #9a3333;
+  --accent-hover: #822b2b;
+  /* #1a1717 on #9a3333 is only ~2:1 contrast — the mockup label is light, so
+     the resting button text moves to the off-white as well. */
+  --btn-text: #f5eeee;
+  --btn-text-hover: #ffffff;
+  --stagger-highlight: #a83c3c;
+  --o-logo-clone-shadow: rgba(154, 51, 51, 0.32);
 
   --card-bg: #f5eeee;
   --card-bg-hover: #f9f4f4;
@@ -665,21 +669,30 @@ html:active-view-transition *::after {
    Right Column — 6-Card Ascending Stacked Showcase
    Exact proportions from Light mode.png (stack x=1431..2954, h=992..1094)
    ========================================================================== */
+/* Deck container. Figma strips: 70.64px wide on a 1024 artboard at a 65px
+   pitch, the group ending at x=1025.6 — flush with the right edge. Container is
+   sized for the widest state (1 expanded at 304 + 4 strips = 564.6px = 55.13vw)
+   so a hover-expand has room, and the negative right margin pulls the group
+   hard against the viewport edge the way the artboard does. */
 .card-deck {
   position: relative;
-  width: 49.58vw;
+  width: 55.13vw;
   height: min(75.03svh, 45vw);
   flex-shrink: 0;
   z-index: 2;
+  margin-right: calc(-1 * var(--hero-margin-right));
 }
 
 .deck-card {
   position: absolute;
   bottom: 0;
-  width: 25.94%;
+  width: 12.51%;
   background-color: var(--card-bg);
-  border: var(--stroke-w) solid var(--card-border);
-  border-radius: var(--card-radius);
+  /* Redesign replaces the solid keyline with a dashed brick outline. Figma
+     specifies strokeWeight 5 with dash [12,12]; CSS border-style cannot set
+     dash length, so see the SVG note in the commit. */
+  border: clamp(1.5px, 0.32vw, 3px) dashed var(--accent);
+  border-radius: 0;
   /* Children are absolutely positioned, so no flex box or padding needed. */
   overflow: hidden;
   padding: 0;
@@ -703,11 +716,14 @@ html:active-view-transition *::after {
 /* Ascending staircase for 5 slots. Outer footprint is unchanged from the 6-card
    layout — first card still at left:0, last still ends at 100% — only the
    intermediate steps widen, so the deck does not shift when a card is dropped. */
-.deck-card--1 { left: 0%;      height: 90.68%; z-index: 1; }
-.deck-card--2 { left: 21.67%;  height: 93.01%; z-index: 2; }
-.deck-card--3 { left: 39.13%;  height: 95.34%; z-index: 3; }
-.deck-card--4 { left: 56.60%;  height: 97.67%; z-index: 4; }
-.deck-card--5 { left: 74.06%;  height: 100%;   z-index: 5; }
+/* Narrow strips, right-flush: 70.64/564.6 = 12.51% wide at a 65/564.6 = 11.51%
+   pitch, so adjacent strips overlap by 5.64px exactly as the artboard layers
+   them. Heights keep the existing ascending staircase. */
+.deck-card--1 { left: 41.45%; height: 90.68%; z-index: 1; }
+.deck-card--2 { left: 52.96%; height: 93.01%; z-index: 2; }
+.deck-card--3 { left: 64.47%; height: 95.34%; z-index: 3; }
+.deck-card--4 { left: 75.98%; height: 97.67%; z-index: 4; }
+.deck-card--5 { left: 87.50%; height: 100%;   z-index: 5; }
 
 /* Poster artwork fills the card. The design's strips are cropped frames of
    much taller posters, so cover + top-anchor keeps the title block and faces
@@ -720,6 +736,19 @@ html:active-view-transition *::after {
   height: 100%;
   object-fit: cover;
   object-position: top center;
+  /* Resting strips are monochrome in the mockup — Figma 129:661 is a "B/W
+     filter" rectangle with blendMode COLOR laid over the deck. grayscale plus
+     a light sepia reproduces that warm duotone without the overlay node. */
+  filter: grayscale(1) sepia(0.28) contrast(1.04) brightness(0.92);
+  transition: filter 0.35s ease;
+}
+
+/* Colour returns on hover/focus — that is what the strip's "HOVER ME" callout
+   in the redesign is pointing at. */
+.deck-card:hover .deck-card__poster,
+.deck-card:focus-visible .deck-card__poster,
+.deck-card.is-selected .deck-card__poster {
+  filter: none;
 }
 
 /* Legibility scrim over the artwork, under the label. */

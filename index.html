@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=21" />
+  <link rel="stylesheet" href="./css/styles.css?v=22" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -169,27 +169,27 @@
          (1 expanded + 4 collapsed strips); labels use the project titles
          printed on the artwork itself. -->
     <section class="card-deck" id="works" aria-label="Selected works showcase">
-      <button type="button" class="deck-card deck-card--1" data-index="0" aria-label="Mr and Ms CCS Week — poster design" aria-pressed="false">
-        <img class="deck-card__poster" src="./assets/works/gryffindor.jpg" alt="" width="760" height="1140" decoding="async" />
-        <span class="deck-card__label" aria-hidden="true">Mr &amp; Ms CCS Week</span>
-      </button>
-      <button type="button" class="deck-card deck-card--2" data-index="1" aria-label="Sungsong — cinematography and editing" aria-pressed="false">
-        <img class="deck-card__poster" src="./assets/works/sungsong.jpg" alt="" width="760" height="1140" decoding="async" />
-        <span class="deck-card__label" aria-hidden="true">Sungsong</span>
-      </button>
-      <button type="button" class="deck-card deck-card--3" data-index="2" aria-label="Flicker — editing and cinematography" aria-pressed="false">
+      <!-- Order and labels follow the redesign: each strip carries its DISCIPLINE,
+           not the project title, and shows one representative piece. -->
+      <button type="button" class="deck-card deck-card--1" data-index="0" aria-label="Poster design — Flicker" aria-pressed="false">
         <img class="deck-card__poster" src="./assets/works/flicker.jpg" alt="" width="760" height="1140" decoding="async" />
-        <span class="deck-card__label" aria-hidden="true">Flicker</span>
+        <span class="deck-card__label" aria-hidden="true">Poster design</span>
       </button>
-      <button type="button" class="deck-card deck-card--4" data-index="3" aria-label="Daymark — mobile task app" aria-pressed="false">
-        <img class="deck-card__poster" src="./assets/works/daymark.jpg" alt="" width="600" height="1300" decoding="async" loading="lazy" />
-        <span class="deck-card__label" aria-hidden="true">Daymark</span>
+      <button type="button" class="deck-card deck-card--2" data-index="1" aria-label="Video editing — Sungsong" aria-pressed="false">
+        <img class="deck-card__poster" src="./assets/works/sungsong.jpg" alt="" width="760" height="1140" decoding="async" />
+        <span class="deck-card__label" aria-hidden="true">Video editing</span>
       </button>
-      <button type="button" class="deck-card deck-card--5" data-index="4" aria-label="CCS Week POS — mobile app" aria-pressed="false">
-        <img class="deck-card__poster" src="./assets/works/ccs-pos.jpg" alt="" width="600" height="1300" decoding="async" loading="lazy" />
-        <!-- TODO: this one has no product name on screen; label is descriptive
-             only, tell me the real name and I'll swap it. -->
-        <span class="deck-card__label" aria-hidden="true">CCS Week POS</span>
+      <button type="button" class="deck-card deck-card--3" data-index="2" aria-label="Photography — Mr and Ms CCS Week, Gryffindor" aria-pressed="false">
+        <img class="deck-card__poster" src="./assets/works/gryffindor.jpg" alt="" width="760" height="1140" decoding="async" />
+        <span class="deck-card__label" aria-hidden="true">Photography</span>
+      </button>
+      <button type="button" class="deck-card deck-card--4" data-index="3" aria-label="Mobile development — Daymark" aria-pressed="false">
+        <img class="deck-card__poster" src="./assets/works/daymark.jpg" alt="" width="600" height="1300" decoding="async" />
+        <span class="deck-card__label" aria-hidden="true">Mobile dev</span>
+      </button>
+      <button type="button" class="deck-card deck-card--5" data-index="4" aria-label="Web design — CCS Week sales dashboard" aria-pressed="false">
+        <img class="deck-card__poster" src="./assets/works/ccs-pos.jpg" alt="" width="600" height="1300" decoding="async" />
+        <span class="deck-card__label" aria-hidden="true">Web design</span>
       </button>
     </section>
   </div>
