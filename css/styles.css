@@ -866,21 +866,25 @@ html:active-view-transition *::after {
   opacity: 0.7;
 }
 
-/* The expanded strip shows clean artwork — no legibility scrim, since the only
-   text it carried (the discipline label) is hidden. */
-.deck-card:hover::after,
-.deck-card:focus-visible::after,
-.deck-card.is-selected::after {
-  opacity: 0;
-}
+/* Deliberately no "expanded card drops the overlay" rule: the overlay filter
+   sits on every card image at all times. */
 
-/* Legibility scrim over the artwork, under the label. */
+/* Overlay filter on EVERY card image, at rest and on hover — the Figma gradient
+   supplied: stop 1 = #9A3333 at 0% opacity, stop 2 = #240D0D at 100%. The ramp
+   runs top to bottom (measured: the strips darken downward, e.g. the POS card
+   falls L=226 → L=128 between 25% and 95% of its height).
+
+   End alpha is 0.65 rather than the stop's literal 1.0. Fit from the reference:
+   the pale credits block baked into the Flicker poster reads L=129 at 85% height
+   against ~L=250 unfiltered, so alpha at that point is (250-129)/(250-20) = 0.53,
+   which a linear ramp puts at ~0.62 at 100%. A literal 1.0 would black out the
+   credit text that is clearly legible in the artboard. */
 .deck-card::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.04) 40%, rgba(0, 0, 0, 0.46) 100%);
+  background: linear-gradient(180deg, rgba(154, 51, 51, 0) 0%, rgba(36, 13, 13, 0.65) 100%);
   transition: opacity 0.4s ease;
   pointer-events: none;
 }
