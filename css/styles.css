@@ -1380,6 +1380,17 @@ html[data-theme='dark'] .contact-modal__close:hover {
      panel wider than ~760px would have to resample art that is no longer available. */
   width: min(92vw, 520px);
   max-height: calc(100svh - 40px);
+  /* The caption MUST sit on a known surface, not on the scrim. Measured on the rendered
+     lightbox (image-18.png): the blurred backdrop under the caption reads rgb(47, 40, 30),
+     so --ink #1a1717 came out at 1.22:1 and --accent at 1.62:1 — both far under WCAG AA's
+     4.5:1, which is why the project name is invisible in the screenshot. Putting the caption
+     inside a --card-bg panel makes the ratio deterministic in both themes: ink 15.56:1 and
+     accent 7.88:1 (light), dark accent #f28b82 6.53:1. Mirrors .contact-modal__panel. */
+  padding: 12px;
+  background-color: var(--card-bg);
+  border: 1.5px solid var(--card-border);
+  border-radius: 16px;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.28);
 }
 
 /* The image is the content here, so it gets real alt text (the strip's own <img> is
@@ -1391,10 +1402,7 @@ html[data-theme='dark'] .contact-modal__close:hover {
   height: auto;
   max-height: calc(100svh - 150px);
   object-fit: contain;
-  background-color: var(--card-bg);
-  border: 1.5px solid var(--card-border);
-  border-radius: 12px;
-  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.28);
+  border-radius: 10px;
 }
 
 .lightbox__caption {
@@ -1415,16 +1423,21 @@ html[data-theme='dark'] .contact-modal__close:hover {
 
 .lightbox__project {
   font-size: 0.8rem;
-  opacity: 0.72;
+  /* 0.72 opacity was tuned against a page background; on --card-bg it still clears AA
+     (~5.9:1 for the ink composite), but 0.82 keeps a margin on the darker text. */
+  opacity: 0.82;
   text-align: right;
 }
 
 .lightbox__close {
   position: absolute;
-  top: -6px;
-  right: -6px;
+  /* Inside the panel now: the panel gained a solid background, and a control at -6px would
+     overhang it onto the scrim. Sits over the poster's top-right corner, as before. */
+  top: 18px;
+  right: 18px;
   width: 36px;
   height: 36px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
   display: grid;
   place-items: center;
   padding: 0;
