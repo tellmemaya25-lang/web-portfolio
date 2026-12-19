@@ -345,7 +345,7 @@ html:active-view-transition *::after {
 }
 
 ::view-transition-new(root) {
-  animation: theme-reveal 1s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: theme-reveal 1s cubic-bezier(0.33, 1, 0.68, 1) forwards;
   z-index: 1;
 }
 
