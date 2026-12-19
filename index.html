@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=43" />
+  <link rel="stylesheet" href="./css/styles.css?v=42" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -277,11 +277,13 @@
        aria-labelledby="poster-lightbox-title" aria-hidden="true" tabindex="-1" hidden>
     <div class="lightbox__backdrop" data-close-lightbox></div>
     <figure class="lightbox__panel">
-      <!-- One layer, unfiltered. The chromatic aberration is not drawn here at all: it is a pair of
-           offset shadows on this element, so the red and cyan bands appear on the mat at the LEFT and
-           RIGHT of the photo and never across it. -->
+      <!-- Three layers of ONE bitmap: cyan channels, an enlarged red copy screen-blended on
+           top (the chromatic aberration), and a blurred radially-masked copy on that (the
+           defocused corners). See the #lb-ch-* filters below the dialog. -->
       <div class="lightbox__stage" id="poster-lightbox-stage">
         <img class="lightbox__img" id="poster-lightbox-img" src="" alt="" width="760" height="1140" decoding="async" />
+        <span class="lightbox__ca" aria-hidden="true"></span>
+        <span class="lightbox__defocus" aria-hidden="true"></span>
       </div>
       <figcaption class="lightbox__caption">
         <span class="lightbox__discipline" id="poster-lightbox-title"></span>
@@ -304,6 +306,21 @@
       </button>
     </figure>
   </div>
+
+  <!-- Channel isolators for the lens effect. color-interpolation-filters="sRGB" is required:
+       the SVG default is linearRGB, which would round-trip the pixels through gamma space and
+       break the exactness of the recombination. Kept OUTSIDE the dialog because #poster-lightbox
+       carries the hidden attribute, and referenced by both themes' images. -->
+  <svg class="lightbox__filters" aria-hidden="true" focusable="false" width="0" height="0">
+    <defs>
+      <filter id="lb-ch-r" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+      </filter>
+      <filter id="lb-ch-cyan" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+      </filter>
+    </defs>
+  </svg>
 
 
   <!-- Minimalist Contact dialog (hidden on initial load) -->
@@ -405,6 +422,6 @@
 
   <!-- GSAP 3.12.5 bundled locally with CDN fallback handled in main.js -->
   <script src="./js/vendor/gsap.min.js" defer></script>
-  <script src="./js/main.js?v=18" defer></script>
+  <script src="./js/main.js?v=17" defer></script>
 </body>
 </html>
