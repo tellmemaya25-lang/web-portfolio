@@ -426,13 +426,21 @@
 
   /**
    * Initializes the light/dark mode toggle button in the top-left navbar.
-   * Always starts in Light mode to match Light mode.png.
+   *
+   * Theme changes animate as a circular View Transition expanding from the
+   * toggle itself (adapted from RynuX's CodePen "Dark Mode Toggle - View
+   * Transition API"). Falls back to an instant swap when the API is
+   * unsupported or the user prefers reduced motion. The chosen theme persists
+   * in localStorage and is restored before first paint by the inline script
+   * in index.html.
    */
   function initThemeToggle() {
     const toggle = document.getElementById('theme-toggle');
     if (!toggle) return;
 
     const root = document.documentElement;
+    const STORAGE_KEY = 'portfolio-theme';
+
     const applyTheme = (theme) => {
       root.setAttribute('data-theme', theme);
       const isDark = theme === 'dark';
@@ -440,11 +448,38 @@
       toggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
     };
 
-    applyTheme('light');
+    const readStoredTheme = () => {
+      try {
+        return window.localStorage.getItem(STORAGE_KEY);
+      } catch (err) {
+        return null; // private browsing / storage disabled
+      }
+    };
+
+    applyTheme(readStoredTheme() === 'dark' ? 'dark' : 'light');
 
     toggle.addEventListener('click', () => {
       const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
+
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next);
+      } catch (err) {
+        // Non-fatal: the theme still applies for this page view.
+      }
+
+      if (!document.startViewTransition || prefersReducedMotion()) {
+        applyTheme(next);
+        return;
+      }
+
+      // Set the reveal origin BEFORE the transition starts. The reference pen
+      // assigns --x/--y inside transition.ready, which can paint one frame
+      // clipped at the 50%/50% default before jumping to the real position.
+      const rect = toggle.getBoundingClientRect();
+      root.style.setProperty('--x', `${rect.left + rect.width / 2}px`);
+      root.style.setProperty('--y', `${rect.top + rect.height / 2}px`);
+
+      document.startViewTransition(() => applyTheme(next));
     });
   }
 

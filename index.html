@@ -13,7 +13,18 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=13" />
+  <link rel="stylesheet" href="./css/styles.css?v=14" />
+  <script>
+    /* Restore the saved theme before first paint so a reload in dark mode
+       does not flash the light palette. */
+    try {
+      if (window.localStorage.getItem('portfolio-theme') === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    } catch (e) {
+      /* storage unavailable — stay light */
+    }
+  </script>
 </head>
 <body>
   <!-- Subtle LCD RGB subpixel background texture (sits behind solid nav & cards) -->
@@ -275,6 +286,6 @@
 
   <!-- GSAP 3.12.5 bundled locally with CDN fallback handled in main.js -->
   <script src="./js/vendor/gsap.min.js" defer></script>
-  <script src="./js/main.js?v=6" defer></script>
+  <script src="./js/main.js?v=7" defer></script>
 </body>
 </html>

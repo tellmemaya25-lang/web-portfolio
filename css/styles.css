@@ -16,6 +16,12 @@
 :root {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
+  /* Origin of the dark-mode circular reveal; overwritten in px by main.js
+     with the centre of the toggle button before each transition. */
+  --x: 50%;
+  --y: 50%;
+  color-scheme: light;
+
   /* Surface & ink palette */
   --bg-base: #f6f5f3;
   --texture-image: url('../assets/texture.jpg');
@@ -75,6 +81,7 @@
    Dark Mode Theme (sampled from Dark Mode.png, toggled via navbar button)
    ========================================================================== */
 html[data-theme='dark'] {
+  color-scheme: dark;
   --bg-base: #0d0b0b;
   --texture-image: url('../assets/texture-dark.png');
   --texture-repeat: repeat;
@@ -302,6 +309,47 @@ html[data-theme='dark'] .theme-icon--moon {
 html[data-theme='dark'] .theme-icon--sun {
   opacity: 1;
   transform: rotate(0deg) scale(1);
+}
+
+/* ==========================================================================
+   Dark Mode Circular Reveal (View Transition API)
+   Adapted from RynuX's CodePen "Dark Mode Toggle - View Transition API",
+   retargeted from `html.dark` to this site's `html[data-theme]` switch.
+   ========================================================================== */
+::view-transition-image-pair(root) {
+  isolation: isolate;
+}
+
+/* The previous theme stays as a full-bleed snapshot underneath while the new
+   theme wipes in over it as a growing circle. The reference pen also animates
+   this layer with a .5s delay, but since ::view-transition-new sits above it
+   (z-index 1) and fully covers it by 0.5s, that reverse clip is never visible
+   — it only doubles the transition to 1s. Hence: none. */
+::view-transition-old(root) {
+  animation: none;
+  z-index: 0;
+}
+
+::view-transition-new(root) {
+  animation: theme-reveal 0.55s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  z-index: 1;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0% at var(--x) var(--y));
+  }
+
+  to {
+    clip-path: circle(150% at var(--x) var(--y));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
 }
 
 /* ==========================================================================
