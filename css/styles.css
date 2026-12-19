@@ -320,6 +320,20 @@ html[data-theme='dark'] .theme-icon--sun {
   isolation: isolate;
 }
 
+/* CRITICAL — freeze the page's own CSS transitions for the lifetime of the
+   view transition. The browser captures the ::view-transition-new snapshot in
+   the same frame applyTheme() runs, so while `body { transition:
+   background-color .35s }` is still easing, the captured "new" state is
+   actually the OLD colour. The circle then wipes in a pixel-identical image
+   (nothing appears to happen) and the live page fades to dark behind the
+   overlay 350ms later. Same for .bg-texture's opacity/filter. */
+html:active-view-transition,
+html:active-view-transition *,
+html:active-view-transition *::before,
+html:active-view-transition *::after {
+  transition: none !important;
+}
+
 /* The previous theme stays as a full-bleed snapshot underneath while the new
    theme wipes in over it as a growing circle. The reference pen also animates
    this layer with a .5s delay, but since ::view-transition-new sits above it
