@@ -759,14 +759,15 @@
      pinned underneath while the dialog is up. Five ways to move: on-screen arrows, ArrowLeft /
      ArrowRight, Home / End, a horizontal swipe, and Escape to leave.
 
-     The lens treatment is two layers of the SAME bitmap plus a third blurred copy. The <img> is
-     reduced to its cyan channels by #lb-ch-cyan and a red-only copy (#lb-ch-r) is screen-blended
-     over it at scale(1.004). Screen-blending channel-isolated copies is exact addition, so at
-     scale(1) the two recombine to the original pixels; scaling the red layer up displaces it by a
-     distance that grows with radius, which is how transverse chromatic aberration behaves in a
-     real lens. Opening and every step sweep that scale down from 1.06 while the stage pulls out
-     of blur(16px), so a poster visibly comes into focus. .has-lens is applied only when both
-     filter defs resolve, so the fallback is a plain poster, never a red-washed one. */
+     The chromatic aberration has been removed. It was two layers of the same bitmap -- the <img>
+     filtered to cyan and a red-only copy screen-blended over it, scaled up so the displacement grew
+     with radius -- and both halves went together, because the cyan filter existed only so the red
+     copy could be added back without doubling; keeping it alone would render every poster teal.
+
+     What remains is blur only: a second copy of the artwork, blurred 7px and radially masked so the
+     corners go soft while the centre stays sharp, plus the lb-focus ramp that pulls each poster out
+     of blur(16px) on open and on every step. No url(#id) filter is referenced anywhere, so the old
+     .has-lens capability gate is gone too -- there is no reference left that could fail to resolve. */
   function initPosterLightbox(onClose) {
     const box = document.getElementById('poster-lightbox');
     const img = document.getElementById('poster-lightbox-img');
@@ -800,9 +801,6 @@
     }
     const ticks = dots ? Array.from(dots.children) : [];
 
-    if (['lb-ch-r', 'lb-ch-cyan'].every((id) => document.getElementById(id))) {
-      box.classList.add('has-lens');
-    }
     if (!carousel) {
       if (prevBtn) prevBtn.hidden = true;
       if (nextBtn) nextBtn.hidden = true;
@@ -833,9 +831,11 @@
       };
     };
 
+    /* Sets a layer's background image to the current slide. The variable used to be named after the
+       aberration effect; it is --art-src now, since only the blurred copy consumes it. */
     const paintLayer = (sel, url) => {
       const el = stage ? stage.querySelector(sel) : null;
-      if (el) el.style.setProperty('--ca-src', url ? `url("${url}")` : 'none');
+      if (el) el.style.setProperty('--art-src', url ? `url("${url}")` : 'none');
     };
 
     // Restart a CSS animation: drop the class, force a reflow, re-add it. Without the reflow the
@@ -868,7 +868,8 @@
         img.width = slide.w;
         img.height = slide.h;
       }
-      paintLayer('.lightbox__ca', slide.src);
+      // Only the defocus copy needs the bitmap any more; it is painted over the frame's rim, so it
+      // has to be told which artwork the slide is showing.
       paintLayer('.lightbox__defocus', slide.src);
       if (title) title.textContent = slide.discipline;
       if (project) project.textContent = slide.project;

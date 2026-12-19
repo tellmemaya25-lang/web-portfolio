@@ -1398,22 +1398,20 @@ html[data-theme='dark'] .contact-modal__close:hover {
 /* The image is the content here, so it gets real alt text (the strip's own <img> is
    alt="" because it sits inside a labelled button). contain + max-height guarantees the
    whole poster is visible without cropping at any aspect ratio. */
-/* The stage is the lens. Three stacked copies of ONE bitmap, each sized to the <img>'s own
-   box (the img defines that box, so contain/cover maths is never repeated here):
+/* The stage is two stacked copies of ONE bitmap, each sized to the <img>'s own box (the img
+   defines that box, so contain/cover maths is never repeated here):
 
-   1. .lightbox__img      filtered to cyan (G+B) by #lb-ch-cyan
-   2. .lightbox__ca       the same pixels filtered to red by #lb-ch-r, screen-blended on top
-                          and scaled slightly up -> chromatic aberration
-   3. .lightbox__defocus  a blurred, radially masked copy -> soft corners, sharp centre
+   1. .lightbox__img      the artwork, unfiltered
+   2. .lightbox__defocus  a blurred, radially masked copy -> soft corners, sharp centre
 
-   Screen-blending channel-isolated copies is exact addition, so at scale(1) layers 1+2
-   reproduce the original image bit-for-bit: the whole treatment is a pure function of the
-   offset and never reads as a colour tint. overflow:hidden clips the scaled-up copies to the
-   frame, and isolation:isolate keeps the screen blend inside this group instead of lighting up
-   the panel behind it. */
+   The chromatic aberration is gone. It was a third layer -- the same pixels isolated to red and
+   screen-blended over a cyan-only base -- and BOTH halves had to leave together: the cyan filter
+   on the <img> existed only so the red copy could be added back without doubling, so dropping the
+   overlay while keeping that filter would have rendered every poster teal.
+   overflow:hidden still clips the defocus copy to the frame; isolation:isolate goes with the
+   blend mode it was containing. */
 .lightbox__stage {
   position: relative;
-  isolation: isolate;
   overflow: hidden;
   border-radius: 10px;
   /* The swipe target. pan-y still lets a touch visitor scroll vertically; the horizontal axis
@@ -1432,24 +1430,11 @@ html[data-theme='dark'] .contact-modal__close:hover {
   object-fit: contain;
 }
 
-.lightbox__ca {
-  position: absolute;
-  inset: 0;
-  background-image: var(--ca-src, none);
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  /* 1.004 moves the red channel ~1px at the frame edge (496/2 * 0.004): readable as lens
-     fringing, short of a misprint. 1.06 mid-transition is ~15px, the deliberate refocus beat. */
-  transform: scale(1.004);
-  mix-blend-mode: screen;
-  pointer-events: none;
-  display: none;
-}
 
 .lightbox__defocus {
   position: absolute;
   inset: -24px;
-  background-image: var(--ca-src, none);
+  background-image: var(--art-src, none);
   /* The subtraction is the whole trick: inset:-24px already makes this box 48px wider than the
      frame, so background-size must SHRINK by 48px to land back on the img's exact w x h,
      centred. Get this sign wrong and the copy is 8% oversized — visibly misregistered against the
@@ -1460,7 +1445,10 @@ html[data-theme='dark'] .contact-modal__close:hover {
   background-position: center;
   background-repeat: no-repeat;
   filter: blur(7px) saturate(1.06);
-  display: none;
+  /* This was display:none, switched on by .has-lens, which existed to guard the url(#id) channel
+     filters. The layer itself uses plain CSS functions (blur, saturate, mask) that degrade on
+     their own, so it needs no capability gate. */
+  display: block;
   /* transparent through the middle, opaque at the rim: only the corners lose sharpness, which
      is where a fast lens actually loses it. Prefixed because Safari still needs -webkit-. */
   -webkit-mask-image: radial-gradient(72% 56% at 50% 50%, transparent 52%, #000 100%);
@@ -1470,8 +1458,8 @@ html[data-theme='dark'] .contact-modal__close:hover {
 
 /* Applied on open AND on every step, restarted from JS by dropping the class, forcing a reflow
    and re-adding it. Direction-aware: stepping forward drifts left, back drifts right. Under
-   prefers-reduced-motion no animation is declared at all, and the faint resting CA/defocus
-   survive because they are a colour treatment, not motion. */
+   prefers-reduced-motion no animation is declared at all; the defocus copy survives because a
+   static softness is not motion. */
 @media (prefers-reduced-motion: no-preference) {
   .lightbox.is-focusing .lightbox__stage {
     animation: lb-focus 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -1479,10 +1467,6 @@ html[data-theme='dark'] .contact-modal__close:hover {
 
   .lightbox.is-focusing.is-back .lightbox__stage {
     animation-name: lb-focus-back;
-  }
-
-  .lightbox.is-focusing .lightbox__ca {
-    animation: lb-ca 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 
@@ -1494,11 +1478,6 @@ html[data-theme='dark'] .contact-modal__close:hover {
 @keyframes lb-focus-back {
   from { opacity: 0.35; transform: translateX(-14px) scale(1.025); filter: blur(16px); }
   to   { opacity: 1;    transform: translateX(0) scale(1);         filter: blur(0); }
-}
-
-@keyframes lb-ca {
-  from { transform: scale(1.06); }
-  to   { transform: scale(1.004); }
 }
 
 /* Control bar: prev / counter + dots / next, UNDER the art rather than over it. The panel is
@@ -1574,30 +1553,10 @@ html[data-theme='dark'] .contact-modal__close:hover {
   background-color: var(--accent);
 }
 
-/* The lens is opt-in: JS sets .has-lens only after both filter defs resolve, so a browser that
-   cannot reference url(#id) from a filter shows the plain poster rather than a poster with a red
-   duplicate screen-blended across it. Same three declarations, re-armed. */
-.lightbox.has-lens .lightbox__img {
-  filter: url(#lb-ch-cyan);
-}
-
-.lightbox.has-lens .lightbox__ca {
-  display: block;
-  filter: url(#lb-ch-r);
-}
-
-.lightbox.has-lens .lightbox__defocus {
-  display: block;
-}
-
-/* Referenced by url(#id), so the host <svg> must not occupy layout. */
-.lightbox__filters {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-}
-
+/* No filter, no gate: nothing in the dialog references url(#id) any more, so there is no
+   unresolvable reference for a .has-lens style to protect against. The defocus layer's own
+   fallback is intrinsic -- without mask-image support it is simply a uniform 7px soft layer
+   rather than a colour-shifted one. */
 .lightbox__caption {
   display: flex;
   align-items: baseline;

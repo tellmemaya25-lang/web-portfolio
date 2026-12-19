@@ -5,8 +5,12 @@ Parts A and B were the geometry questions. **Part C shipped the answer that beat
 found one real defect plus one cheap win, and Part E is what came of acting on it.
 
 > **Status.** A, B, C are done. D1 (caption contrast) **shipped** in `a64a955`. **Part E shipped**
-> (one-click activation, the carousel, the lens treatment). Everything else in D remains a
-> **proposal, not applied** — D2 and D3 are still awaiting a go-ahead.
+> (one-click activation, the carousel) — but **its lens treatment no longer exists**: the chromatic
+> aberration was removed in Part H. What survives of the look is blur only. Everything else in D
+> remains a **proposal, not applied** — D2 and D3 are still awaiting a go-ahead.
+>
+> Parts F and G were written, shipped and then reverted (asks 20 and 22), so their letters are
+> deliberately skipped rather than reused. Part H is the current contract.
 
 ---
 
@@ -234,6 +238,10 @@ press escapes onto the page behind.
 
 ## E3. Blur and chromatic aberration
 
+> **Superseded by Part H.** Everything below describes what shipped in `d9277b2`; the aberration half
+> (`#lb-ch-cyan`, `#lb-ch-r`, `.lightbox__ca`, `lb-ca`, `.has-lens`) is gone from the tree. Read this
+> section as the reason the removal had to take both filters and the isolation group with it.
+
 The effect is **two layers of one bitmap**, not a recolour. `#lb-ch-cyan` reduces the `<img>` to its
 green+blue channels; `#lb-ch-r` draws the same pixels red-only, screen-blended, at `scale(1.004)`.
 Screen-blending channel-isolated copies is exact addition, so **at scale(1) the two recombine to the
@@ -281,3 +289,97 @@ cancel out.
   unrequested size change on top makes it harder to tell which one you are reacting to.
 * **Device frames for `daymark` / `ccs-pos`** and the `Web design` label contradiction (D4) — need
   new source art, so they are yours to produce.
+
+---
+
+# Part H — chromatic aberration, removed (shipped)
+
+## H1. Why this letter, and why this time it is a deletion
+
+The effect has now been asked away four separate ways: **19** wanted it gone and the photo re-framed,
+**20** undid that, **21** asked for it relocated to the left and right edges, **22** undid that, and
+**23** asked for it gone in the barest possible terms. That is a verdict, not a brief, so this part
+does not propose a third location for the fringe. It deletes it and records what the deletion has to
+take with it, which is more than the overlay itself.
+
+F and G are not renumbered into H. Both were committed (`c5b8a07`, `1736444`) and both were reverted
+byte-for-byte (`001e9bf`, `dc693a5`); reusing their letters for an unrelated change would make the
+doc contradict its own history.
+
+## H2. The coupling: why removing "the aberration" is four deletions, not one
+
+The aberration was never one layer. It was a **recombination**, and the two halves are load-bearing
+for each other:
+
+| piece | what it did | consequence of removing only this |
+|---|---|---|
+| `.lightbox__ca` overlay | same bitmap through `#lb-ch-r` (red only), `mix-blend-mode: screen`, `scale(1.004)` | — this is the requested deletion |
+| `filter: url(#lb-ch-cyan)` on `.lightbox__img` | zeroed the red channel of the *base* image | **every poster renders teal.** Its matrix is `0 0 0 / 0 1 0 / 0 0 1` — the red row is zero |
+
+The cyan filter was not a tint. Screen-blending two channel-isolated copies is exact addition, so the
+base had to be pre-stripped of red or the recombined image would be *doubled* in the red channel.
+Remove the overlay and keep the filter and you have removed the addition but not the subtraction.
+So both `feColorMatrix` defs, the overlay element and the `<img>` filter leave in the same commit.
+
+Two more things go because their only consumer is gone:
+
+* **`isolation: isolate` on the stage** — it existed to bound the blend group. With no
+  `mix-blend-mode` in the dialog it does nothing, and leaving it in place advertises a blend that a
+  future reader would go looking for.
+* **`.has-lens`** — the JS capability probe. It was there because a `url(#id)` reference can fail to
+  resolve, which would have left a full-colour photo under an un-stripped red copy. There is no
+  `url(#…)` anywhere in the dialog now, so there is nothing left for it to protect, and a gate that
+  gates nothing is a trap: `.lightbox__defocus` was `display: none` behind it, which means the
+  fallback was *also* the off switch for a treatment that works fine on its own.
+
+## H3. What survives, and why it is allowed to
+
+Blur was never the thing being complained about, so it stays, untouched:
+
+* **`.lightbox__defocus`** — a second copy of the bitmap, `blur(7px) saturate(1.06)`, radially masked
+  (`transparent 52% → #000 100%`) so only the corners soften. It is now `display: block` outright.
+  It needs no capability gate because everything it uses — `filter`, `mask-image`, `radial-gradient`
+  — degrades on its own: an unsupporting engine shows a sharp, correct corner rather than a broken one.
+* **`lb-focus` / `lb-focus-back`** — the 620 ms ramp out of `blur(16px)` + `opacity 0.35` ± 14px drift,
+  restarted per step by the class/reflow dance in `refocus()`, still declared only inside
+  `prefers-reduced-motion: no-preference`.
+* **`backdrop-filter: blur(9px)`** on the scrim, and the fixed `width: min(92vw, 520px)` panel with its
+  12px mat. No `--lb-ar`, no `fit-content`, no `data-frame` mount split: F's framing stays reverted.
+* The variable the layer reads is now **`--art-src`** (was `--ca-src`). Renamed rather than left,
+  because a name that cites a removed effect is a lie that outlives the diff. One writer
+  (`paintLayer`), one reader.
+
+Sizes moved −1.5 kB net: CSS 56,752 → 55,898, HTML 18,170 → 17,285, JS 51,648 → 51,870 (comments
+grew as code shrank). Cache refs **v43 / v18**.
+
+## H4. Verification
+
+Standing rule: a gate that asserts a removed feature is a lie if left in, and silent coverage loss if
+deleted. The L block has now been rewritten for the third time, so it is retired rather than edited
+again — `verify_lightbox.py` keeps the dialog's **behaviour** (J) and its **caption contrast** (K),
+both of which survive any change of look, and the look itself moved to a dedicated file named for the
+claim it makes:
+
+| gate | checks | covers |
+|---|---|---|
+| `verify_deck.py` | 19 | strip geometry, untouched by this change |
+| `verify_tag.py` | 25 | the reveal trigger and cache refs |
+| `verify_lightbox.py` | 37 | one-click open, carousel, focus ring, caption contrast |
+| `verify_ca_removed.py` | **44** | **new** — H2's four deletions, H3's survivals, and that F/G stayed reverted |
+| jsdom `carousel.js` | 100 | live DOM: C3–C5 track `--art-src`, D1–D23 the contract, I1–I2 that the layers are decoration |
+| | **225** | |
+
+`verify_ca_removed.py` is written so a *partial* removal fails, since that is the realistic mistake:
+A3/A4 catch a surviving filter, A5 catches a filter left on the `<img>` (the teal bug), D17–D21 pin
+the defocus layer's exact arithmetic (`inset: -24px` against `calc(100% - 48px)`), and D16/D17 assert
+the reverted experiments have not crept back. Two instrumentation lessons from building it: substring
+absence checks lie (`lb-ch` matched `--lb-chrome`, `.lightbox__ca` matched `.lightbox__caption`), so
+selector tests use boundaries; and the `blur(16px)` the focus ramp starts from lives **inside the
+`@keyframes`**, not on the `.is-focusing` rule, which the first draft of the gate had wrong.
+
+## H5. Still open
+
+Unchanged from E5, and unaffected by H: **D3** `object-position: 88% 50%` on `ccs-pos` (one line,
+awaiting a go), **D4** device mockups for the 600×1300 shots (needs source art), and **D2** the panel
+width, which is still `520px` by deliberate choice — this turn changed the look, so measuring the
+look against a wider frame in the same step would confound the two.
