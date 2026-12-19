@@ -1,6 +1,8 @@
 # HOVER ME callout — measured placement plan + hover text hiding
 
-Status: **implemented** (`styles.css?v=39`, no JS change). Both §6 decisions resolved as
+Status: **implemented, then re-placed** (`styles.css?v=44`, no JS change). §1–§5 shipped as
+planned; §8 moves the sticker off the artboard's chest position and onto her mouth, which supersedes
+the `left`/`top` values in §2. Both §6 decisions resolved as
 recommended: the **revealed strip's label only** hides (`opacity: 0`, was 0.95), and the callout
 is **always shown at rest**, fading out whenever `[data-active]` is present. `assets/hover-me.png`
 re-added byte-identical (md5 `a4cfa6ff2a338a700310f5b175792e43`, 4,603 B, RGBA kept).
@@ -127,3 +129,94 @@ own dark frame, so ±1–2 points on `top` and `width` is the honest error bar; 
 be measured to better than a few degrees because the top and bottom edge traces disagree. No
 browser here — the collision figure in §3 is arithmetic from the CSS `top: 75%` and glyph metrics,
 not a render.
+
+---
+
+## 8. Moved onto the mouth (`styles.css?v=44`)
+
+**The ask.** Two screenshots — one of the callout as shipped, one of the mouth — and *"move the hover
+me to cover the mouth."* That is a deliberate departure from the Light mode v2 artboard, so §1–§2 stay
+in this file as the record of what the design asked for and this section replaces their placement.
+
+### Why 62% is the chest
+
+The artboard measured the sticker's centre **62.2% down strip 3**. Because the strip crops the poster
+with no vertical offset at all (see below), that maps straight back into the source:
+`0.62 × 1140 = y 707` — her chest, 219 source px below the mouth. The mockup's own crop and the site's
+happen to agree exactly, so the artboard's percentage was never the problem; the artboard is just
+pointing at the collar.
+
+### Finding the mouth by colour, not by eye
+
+`assets/works/gryffindor.jpg`, 760×1140, every pixel dumped with
+`convert … -depth 8 txt:` and scored on
+
+```
+M = R + B − 2G        # pink has B ≈ G, skin is yellow so B < G
+```
+
+Skin scores ~10 on M, hair ~15, the lip band 55–70. Restricted to the face column `x 270..430`, the
+`M ≥ 55` pixels form **one contiguous band, y 476..501**, centroid **(348, 488)**. No second region in
+the frame passes that threshold inside that column, which is what makes the metric safe here: it is
+picking the lips, not the warm tones in the backdrop. Whole mouth including the upper-lip edge:
+**y 472..507**, so `cy = 488`, `cx = 348`.
+
+### The mapping: `top` is free, `left` is not
+
+Strips are `object-fit: cover; object-position: top center`. At rest strip 3 is
+`0.22 × deckW` wide by `0.9534 × deckH` tall → box aspect **0.204–0.517** against the image's
+**0.667**, so **height always governs**: the image is scaled until it fills the box vertically, then
+cut down the width. With `top` anchoring, the crop's vertical offset is zero, therefore
+
+> a fraction down the strip **is** the same fraction down the poster — at every viewport, no correction.
+
+`488 / 1140 = 42.81%` → **`top: 43%`**. That axis cannot drift.
+
+Horizontal is the opposite: cover is cutting *width*, and the visible slice is
+`263 × (deckW / deckH)` source px wide centred on `x = 380`, so the mouth's position inside the strip
+moves with the viewport:
+
+| viewport | strip box | mouth at | mouth width | sticker, as % of strip |
+|---|---|---|---|---|
+| 1440×900 | 174.7 × 858.1 | **36.2%** | 51.7% | 122px = **70%** |
+| 1920×1080 / 16:9 | 232.9 × 1028 | 37.6% | 46.5% | 163px = 70% |
+| 2560×1440 | 310.5 × 1373 | 37.6% | 46.5% | 174px = 56% (cap) |
+| 1024×768 | 105.9 × 497.8 | 36.8% | 49.5% | 88px = 83% (floor) |
+| ≤860, deck goes landscape | 123.2 × 362.3 | **44.6%** | 20.4% | 88px = 71% |
+| 390×844 phone | 85.8 × 305.7 | 40.0% | 37.5% | 88px = **103%**, clipped |
+
+Sweep of eleven sizes: **36.2% .. 44.6%**. `left: 38%` is chosen for the desktop cluster (36.2–37.6),
+where the deck is the hero, and the slop absorbs the rest: the sticker's half-width is 28–51% of the
+strip while the mouth's half-width is 10–26%, so the mouth sits inside the sticker at every row above.
+Tightest case is 1440×900, mouth spanning 10.3–62.1% inside a sticker spanning 3.1–72.9%.
+
+Vertically, height governing has a corollary worth stating: the mouth is always `35 / 1140` = **3.07%**
+of the strip tall at any viewport, while the sticker is 6.1% (1440×900) up to 12.2% (phone). So the
+covering window is `43% ± (sticker% − 3.07%)/2` = **41.3% .. 44.3%** on desktop and wider everywhere
+else. Note `clamp(88px, 70%, 174px)` means the sticker is not 70% at the extremes: it hits the 174px
+cap on a 2560-wide screen (56% of the strip) and the 88px floor on a phone, where it is wider than the
+strip and `overflow: hidden` clips it — pre-existing behaviour, and it only ever makes coverage better.
+
+
+### Two side effects
+
+- **§3's collision is gone.** At 1440×900 the sticker spans **40.0%..46.0%** of the strip; the vertical
+  `Photography` label starts at 57.5%. Eleven points of daylight, so nothing clips the label's top.
+- **Nothing else moves.** Geometry, the `[data-active]` table, the veil, the fade-out rule and the
+  asset itself are untouched — this is two declarations inside `.deck-card__tag`.
+
+### Gate
+
+`/tmp/verify_tag.py` §**H** (10 checks) now *re-derives* the placement instead of asserting it:
+the JPEG's SOF header must still be 760×1140, the poster rule must still be `cover` + `top center`,
+the seven deck-box declarations the sweep depends on must still read as written, height must govern
+at all eleven viewports, and the `top`/`left` percentages are **parsed out of the CSS** and compared
+against the measured centroid and the swept band.
+
+That last part is the reason this section exists. The first draft compared hardcoded `43.0`/`38.0`
+literals to each other and passed a copy of the stylesheet that still said `top: 62%` — only `E2`
+caught it, and only because `E2` is a dumb string check. Re-running the stale values against the gate
+now fails `H7`, `H8` and `H8b`, which is the negative test that proves it has teeth.
+
+Verification totals after the move: `verify_deck.py` 19 · `verify_tag.py` 44 · `verify_lightbox.py` 37
+· `verify_ca_removed.py` 44 · jsdom 100 = **244 checks, all passing**.
