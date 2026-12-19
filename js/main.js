@@ -402,9 +402,11 @@
        mouseleave it caused, and the leave guard (`if (hoveredCardIndex === idx)`)
        could leave a strip expanded with nothing over it. The deck is a stable
        ancestor of every column, so it cannot be vacated. */
-    deck.addEventListener('pointerenter', measureDeck);
+    const onDeckPointerEnter = () => {
+      measureDeck();
+    };
 
-    deck.addEventListener('pointermove', (e) => {
+    const onDeckPointerMove = (e) => {
       if (!deckRect) measureDeck();
       if (!deckRect || deckRect.width === 0) return;
       const pct = ((e.clientX - deckRect.left) / deckRect.width) * 100;
@@ -413,13 +415,47 @@
       if (idx === hoveredCardIndex) return; // no DOM writes inside one column
       hoveredCardIndex = idx;
       syncDeck();
-    });
+    };
 
     // Unconditional: with one listener there is no identity to re-check.
-    deck.addEventListener('pointerleave', () => {
+    const onDeckPointerLeave = () => {
       hoveredCardIndex = -1;
       syncDeck();
-    });
+    };
+
+    /* Column tracking is for a real hovering pointer only. On a touch or stylus
+       device there is no rest position, so tracking pointermove would leave a
+       strip expanded after the finger lifts with nothing indicating how to undo
+       it — tapping is already handled by the click listener below, which locks
+       the card. Re-evaluated on change, because a laptop with a touchscreen
+       flips this as soon as a finger touches down. */
+    const hoverQuery = window.matchMedia
+      ? window.matchMedia('(hover: hover) and (pointer: fine)')
+      : null;
+    let pointerTracking = null;
+
+    const setPointerTracking = (on) => {
+      if (pointerTracking === on) return;
+      pointerTracking = on;
+      const method = on ? 'addEventListener' : 'removeEventListener';
+      deck[method]('pointerenter', onDeckPointerEnter);
+      deck[method]('pointermove', onDeckPointerMove);
+      deck[method]('pointerleave', onDeckPointerLeave);
+      if (!on) {
+        deckRect = null;
+        if (hoveredCardIndex !== -1) {
+          hoveredCardIndex = -1;
+          syncDeck();
+        }
+      }
+    };
+
+    setPointerTracking(hoverQuery ? hoverQuery.matches : true);
+    if (hoverQuery) {
+      const onHoverChange = (e) => setPointerTracking(e.matches);
+      if (hoverQuery.addEventListener) hoverQuery.addEventListener('change', onHoverChange);
+      else hoverQuery.addListener(onHoverChange); // Safari < 14
+    }
 
     cards.forEach((card, idx) => {
       card.addEventListener('focus', () => {
@@ -446,6 +482,15 @@
     // Clicking outside the deck clears any locked card selection
     document.addEventListener('click', (e) => {
       if (selectedCardIndex !== -1 && !deck.contains(e.target)) {
+        selectedCardIndex = -1;
+        syncDeck();
+      }
+    });
+
+    // Escape releases a locked strip, so touch and keyboard users have a way out
+    // that does not require finding empty space to tap.
+    deck.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && selectedCardIndex !== -1) {
         selectedCardIndex = -1;
         syncDeck();
       }
