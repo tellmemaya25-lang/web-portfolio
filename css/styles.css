@@ -904,6 +904,15 @@ html:active-view-transition *::after {
   top: 75%;
   left: 50%;
   z-index: 2;
+  /* Explicit width is what makes the centring work. In vertical-rl the label's
+     block axis is horizontal, and leaving `width: auto` lets the shrink-to-fit
+     step size the box from the string's HORIZONTAL extent (~1.5em of glyphs vs a
+     ~90px-wide box). The single line then sits at the box's block-start edge —
+     the right side in vertical-rl — and `rotate(180deg)` mirrors that offset to
+     the left, which is exactly the 14-18px left-shift measured in the screenshot.
+     Pinning the box to one line's thickness removes the error before the mirror,
+     so translate(-50%) lands it dead centre. */
+  width: 1.5em;
   transform: translate(-50%, -50%) rotate(180deg);
   writing-mode: vertical-rl;
   font-size: clamp(9px, 0.82vw, 12px);
