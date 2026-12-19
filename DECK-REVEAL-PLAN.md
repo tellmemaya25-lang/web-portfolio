@@ -132,3 +132,119 @@ order-preservation and travel claims are arithmetic and safe; how M1 *feels* —
 compressing around the pointer instead of one strip flying to the corner — still needs a
 look on the live preview, and strips 2 and 4 do push a neighbour to the 10% clamp, which is
 the tightest the design gets.
+
+---
+
+# PART B — Can the reveal show the image's full width?
+
+Short answer: **strips 4 and 5 already do, on every viewport. Strips 1–3 do not, and cannot
+at the shipped frame** — the box is narrower in aspect than the art, so `cover` eats width.
+Closing it is possible, at a price that lands squarely on the 10% neighbour floor set in Part A.
+
+## B1. The rule
+
+Under `object-fit: cover`, width is cropped iff the box is narrower in aspect than the art:
+
+```
+boxAspect = revealWidth% × deckWidth / deckHeight  ≥  artAspect   →   no width crop
+```
+
+With the desktop deck (`55.13vw × 100svh`) and the shipped 53.84% frame, `boxAspect = 0.2968 × A`,
+where `A` is the viewport aspect. Solving for the art in the repo:
+
+| art | files | aspect | needs viewport ≥ |
+|---|---|---|---|
+| 760×1140 | flicker, sungsong, gryffindor (strips 1–3) | 0.667 | **A ≥ 2.246** |
+| 600×1300 | daymark, ccs-pos (strips 4–5) | 0.462 | A ≥ 1.556 |
+
+No mainstream screen is 2.246:1 except 21:9 ultrawides, so **1–3 are cropped on essentially every
+desktop; 4–5 are not cropped anywhere** (1.556 sits below 16:9).
+
+## B2. Measured, breakpoint-aware
+
+`frac` = fraction of the poster's width visible inside the shipped 53.84% frame; `need` = frame
+width (% of deck) that first removes the crop.
+
+| viewport | band | deck px | strips 1–3 frac | need | strips 4–5 frac | need |
+|---|---|---|---|---|---|---|
+| 1280×720 · 1366×768 · 1536×864 · 1920×1080 · 2560×1440 | >1080 | 706–1411 × full | **79.2%** | **68.0%** | 100% ✓ | 47.1% |
+| 1440×900 · 1920×1200 (16:10) | >1080 | 794 × 900 | **71.2%** | **75.6%** | 100% ✓ | 52.3% |
+| 1512×982 · 1728×1117 (MacBook Pro, 16:10) | >1080 | 834–953 | ~72% | ~78% | 100% ✓ | ~53% |
+| 3440×1440 (21:9) | >1080 | 1896 × 1440 | **100% ✓** | 50.6% | 100% ✓ | 35.0% |
+| 900×1600 · 1024×1366 · 1080×1920 | 861–1080 | 423–508 × ~500 | 73.0% | 73.8% | 100% ✓ | 51.1% |
+| 768×1024 · 834×1112 | ≤860 | 560 × 380 | **100% ✓** | 45.2% | 100% ✓ | 31.3% |
+| 390×844 · 430×932 | ≤860 | 390–430 × ~330 | 98.2% | 54.8% | 100% ✓ | 38.0% |
+
+Worth stating plainly: **the crop is a side-effect of the desktop deck being `100svh` tall.** The
+≤1080 breakpoint shortens the deck to `min(68svh, 52vw)`, which is much closer to the posters'
+aspect, so tablets already show the full width at the same frame.
+
+## B3. Four ways to close the gap on strips 1–3
+
+**A — widen the frame, keep it full height.** `--reveal-w: max(53.84%, min(CAP, calc(var(--deck-h) * var(--img-r))))`
+
+| cap | 1920×1080 | 1440×900 | 1512×982 | sibling band |
+|---|---|---|---|---|
+| 53.84% (today) | 79.2% | 71.2% | ~72% | 11.5% = 122px |
+| 65% | 95.6% | 86.0% | 87% | 8.8% = 93px |
+| **68%** | **100%** | 90.0% | **86.6%** | 8.0% = 85px |
+| 75.6% | 100% | **100%** | 96% | 6.1% = 65px |
+
+Silhouette unchanged, one number to tune. But it only *reaches* 100% on 16:9; **16:10 laptops still
+crop**, and pushing the cap high enough for them makes the four slivers 6.1% (~50px) wide.
+
+**B — aspect-fit the revealed card.** `width: min(68%, calc(var(--deck-h) * var(--img-r)));
+height: auto; aspect-ratio: var(--img-r)` with `bottom: 0` kept, so the strip grows down-anchored
+and the box aspect equals the art's — **zero crop, zero letterbox, at every viewport, by construction.**
+
+| viewport | box | poster width shown | empty band above | siblings |
+|---|---|---|---|---|
+| 1920×1080 | 720×1080 | 720px (was 570) | 0px | 8.0% |
+| 1512×982 | 567×850 | 567px (was 449) | 132px (13.4%) | 8.0% |
+| 1440×900 | 540×810 | 540px | 90px (10.0%) | 8.0% |
+| 1024×1366 | 327×491 | 327px (was 259) | 42px (7.8%) | 8.0% |
+| 390×844 | 214×321 | 214px | 0px | 11.3% |
+
+It shows **more poster pixels than today at every size**, but the revealed strip stops short of the
+deck's top edge by up to 13.4%, so the five strips are no longer top-aligned — which is what the
+artboard draws, and it means animating `height`, contradicting the standing no-height-animation
+instruction. Explicit sign-off needed.
+
+**C — `object-fit: contain` on the active poster only.** Three lines, geometry untouched, 100% width
+guaranteed everywhere. Cost is a letterbox: 225px (20.9%) empty at 1920×1080, 309px (31.5%) at
+1512×982, filled by `--card-bg` under the maroon gradient. Also makes the art render *smaller* than
+the crop did — it reads as the image shrinking when it opens.
+
+**D — re-export the three 760×1140 posters to the reveal's aspect** (~0.53 → 604×1140). No CSS at
+all, and the only option that keeps both the full-bleed silhouette and 100% of the *new* art — but
+it permanently discards the posters' sides, and the strip is meant to tease a crop.
+
+## B4. If A or B is chosen, the table should become formulas
+
+Both need a viewport-derived width, which the 25 hard-coded rules cannot express. Proposal:
+add `--deck-h` (the deck's height, overridden at each breakpoint — this also removes the duplicated
+`min(68svh, 52vw)` literals) and `--img-r` per card, then replace the table with ~9 generic rules:
+
+```css
+.card-deck[data-active="1"], .card-deck[data-active="2"], .card-deck[data-active="3"] { --r: 0.6667; }
+.card-deck[data-active="4"], .card-deck[data-active="5"]                 { --r: 0.4615; }
+.card-deck[data-active] { --w: max(53.84%, min(68%, calc(var(--deck-h) * var(--r)))); }
+/* active card centres on its own rest centre, clamped inside the neighbours' floors:
+   left = clamp(10% * kL, var(--c) - var(--w)/2, 100% - var(--w) - 10% * kR)  */
+```
+
+Two traps to note: centring must **not** use `transform` (GSAP writes inline `x`/`scale` on every
+card, which would clobber it) — use `left` + `margin-left`, or `left: 50%` with `margin-inline:auto`.
+And per-card ratios mean the reveal is no longer one uniform width: strips 4–5 need only 47.1%, so
+`max(53.84%, …)` must stay in the formula or those two would open *narrower* than today.
+
+The gate extends accordingly: parse the formulas and evaluate them at the 16 viewports in §B2,
+asserting the Part A invariants (order, pinned edges, ≥floor neighbours, no daylight) plus the new
+one — `boxAspect ≥ --img-r`, i.e. zero width crop.
+
+## B5. Decisions needed
+
+1. Which guarantee: **B/C** are full width everywhere; **A** is full width only on 16:9 and 21:9;
+   **D** needs new artwork; and doing nothing leaves a 20.8% width crop on 16:9 desktops.
+2. If B: is an empty band of up to 13.4% above the revealed strip acceptable, and may I animate its
+   height? Both are standing-rule deviations, so I want them in writing before touching it.
