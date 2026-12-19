@@ -1272,19 +1272,38 @@ html[data-theme='dark'] .contact-modal__close:hover {
   background-color: var(--accent);
 }
 
-/* Full-bleed closing statement. */
+/* Full-bleed closing statement. Measured off the supplied crop (1108x117): the
+   bar is ~10.6% of its own width tall, with ~4.4vw type on a 1.15 line box, so
+   vertical padding lands near 2.6vw. Bar is #000 and type #f5eeee — both
+   sampled from the artwork, and #000 is also what lets the portrait above
+   (pure srgb(0,0,0) corners) bleed into it without a seam. */
 .creed {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 24px;
-  padding: clamp(14px, 2.4vw, 30px) var(--hero-margin-right) clamp(14px, 2.4vw, 30px) var(--hero-margin-left);
+  gap: clamp(12px, 2vw, 40px);
+  margin: 0;
+  padding: clamp(16px, 2.6vw, 44px) var(--hero-margin-right) clamp(16px, 2.6vw, 44px) var(--hero-margin-left);
   background-color: var(--creed-bg);
   color: var(--creed-ink);
   font-weight: 700;
-  font-size: clamp(22px, 4.2vw, 52px);
+  font-size: clamp(18px, 4.4vw, 58px);
+  line-height: 1.15;
   letter-spacing: -0.02em;
   text-transform: uppercase;
+}
+
+.creed__mid {
+  white-space: nowrap;
+}
+
+/* Three groups cannot share one line on a narrow bar. */
+@media (max-width: 700px) {
+  .creed {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    row-gap: 0;
+  }
 }
 
 @media (max-width: 860px) {
