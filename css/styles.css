@@ -692,11 +692,18 @@ html:active-view-transition *::after {
 .deck-card {
   position: absolute;
   bottom: 0;
-  /* Five equal tiles: 20% wide on a 20% pitch starting at the deck's own left
-     edge, so 5 * 20 = 100% exactly — no daylight between neighbours, no leading
-     inset before the first strip, nothing bleeding past the right edge.
-     Hovered geometry is separate: 53.84% expanded, 12.51% collapsed. */
-  width: 20%;
+  /* 22% wide on a 19.5% pitch, so each strip overlaps its left neighbour by
+     2.5%. That overlap is the point: at width == pitch two cards' borders sit
+     edge to edge and every internal boundary renders as TWO dashed lines 3px
+     apart, out of phase, which reads as a ragged gap (measured: 6px-wide dash
+     columns at every boundary in the screenshot). Sliding each strip over the
+     previous one buries the extra border and leaves a single keyline, which is
+     also how the artboard layers them (70.64 wide on a 65 pitch).
+
+     4 * 19.5 + 22 = 100%: strip 1 starts at the deck's left edge, strip 5 ends
+     exactly on its right edge. Hovered geometry is separate: 53.84% expanded,
+     12.51% collapsed at an 11.51% pitch (already 1% overlapped). */
+  width: 22%;
   background-color: var(--card-bg);
   /* Dashed keyline, BLACK at rest — the deck is entirely monochrome until
      hover, the dashes included. Figma specifies strokeWeight 5 with dash
@@ -743,10 +750,10 @@ html:active-view-transition *::after {
    sets stacking and runs the ripple — no inline left/width, so nothing here can
    be silently overridden.) */
 .deck-card--1 { left: 0%;    height: 90.68%; z-index: 1; }
-.deck-card--2 { left: 20%;   height: 93.01%; z-index: 2; }
-.deck-card--3 { left: 40%;   height: 95.34%; z-index: 3; }
-.deck-card--4 { left: 60%;   height: 97.67%; z-index: 4; }
-.deck-card--5 { left: 80%;   height: 100%;   z-index: 5; }
+.deck-card--2 { left: 19.5%; height: 93.01%; z-index: 2; }
+.deck-card--3 { left: 39%;   height: 95.34%; z-index: 3; }
+.deck-card--4 { left: 58.5%; height: 97.67%; z-index: 4; }
+.deck-card--5 { left: 78%;   height: 100%;   z-index: 5; }
 
 /* --- Hovered state: the strip expands LEFT into the deck's left frame ------
    Figma: x 461 -> 765 of 1024, i.e. left 0% of the container at 53.84% wide.
