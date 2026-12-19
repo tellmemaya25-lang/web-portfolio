@@ -16,8 +16,29 @@
 :root {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
+  /* Origin of the dark-mode circular reveal; overwritten in px by main.js
+     with the centre of the toggle button before each transition. */
+  --x: 50%;
+  --y: 50%;
+  color-scheme: light;
+
   /* Surface & ink palette */
   --bg-base: #f6f5f3;
+  --about-bg: #f7f4ee;
+  --wordmark-stroke: rgba(26, 23, 23, 0.16);
+  /* #000 matches the portrait's backdrop exactly, so the two read as one
+     continuous mass. */
+  --creed-bg: #000000;
+  --creed-ink: #f5eeee;
+  --deck-label-ink: #f1efef;
+  --deck-dash: rgba(26, 23, 23, 0.72);
+  /* One clock for the whole deck. The expand/squeeze, the dash colour, the maroon
+     veil, the B&W-to-colour fade and the GSAP stacking tween all used to run on
+     four different durations (0.5s / 0.4s / 0.35s / 0.24s), so the veil finished
+     fading while the card was still moving and the last two states visibly arrived
+     at different times. main.js mirrors 0.5s in layoutDeck(). */
+  --deck-dur: 0.5s;
+  --deck-ease: cubic-bezier(0.33, 1, 0.68, 1);
   --texture-image: url('../assets/texture.jpg');
   --texture-repeat: repeat-x;
   --texture-size: max(100vw, 1280px) 100%;
@@ -36,12 +57,16 @@
   --muted: #706a6a;
   --border-ink: #1a1a1a;
 
-  --accent: #f68e8e;
-  --accent-hover: #f27e7e;
-  --btn-text: #1a1717;
-  --btn-text-hover: #f5eeee;
-  --stagger-highlight: #e46c6c;
-  --o-logo-clone-shadow: rgba(246, 142, 142, 0.35);
+  /* Redesign accent: sampled as #9A3333 from the Contact me pill in the v2
+     screenshot and confirmed against Figma node 130:1046 fill rgb(154,51,51). */
+  --accent: #9a3333;
+  --accent-hover: #822b2b;
+  /* #1a1717 on #9a3333 is only ~2:1 contrast — the mockup label is light, so
+     the resting button text moves to the off-white as well. */
+  --btn-text: #f5eeee;
+  --btn-text-hover: #ffffff;
+  --stagger-highlight: #a83c3c;
+  --o-logo-clone-shadow: rgba(154, 51, 51, 0.32);
 
   --card-bg: #f5eeee;
   --card-bg-hover: #f9f4f4;
@@ -75,7 +100,16 @@
    Dark Mode Theme (sampled from Dark Mode.png, toggled via navbar button)
    ========================================================================== */
 html[data-theme='dark'] {
+  color-scheme: dark;
   --bg-base: #0d0b0b;
+  --about-bg: #141212;
+  --wordmark-stroke: rgba(245, 238, 238, 0.14);
+  /* Stays black in dark mode too — an inverted light bar would slice a hard
+     seam straight through the bottom of the portrait. */
+  --creed-bg: #000000;
+  --creed-ink: #f5eeee;
+  --deck-label-ink: #f1efef;
+  --deck-dash: rgba(245, 238, 238, 0.55);
   --texture-image: url('../assets/texture-dark.png');
   --texture-repeat: repeat;
   --texture-size: 10px 10px;
@@ -302,6 +336,61 @@ html[data-theme='dark'] .theme-icon--moon {
 html[data-theme='dark'] .theme-icon--sun {
   opacity: 1;
   transform: rotate(0deg) scale(1);
+}
+
+/* ==========================================================================
+   Dark Mode Circular Reveal (View Transition API)
+   Adapted from RynuX's CodePen "Dark Mode Toggle - View Transition API",
+   retargeted from `html.dark` to this site's `html[data-theme]` switch.
+   ========================================================================== */
+::view-transition-image-pair(root) {
+  isolation: isolate;
+}
+
+/* CRITICAL — freeze the page's own CSS transitions for the lifetime of the
+   view transition. The browser captures the ::view-transition-new snapshot in
+   the same frame applyTheme() runs, so while `body { transition:
+   background-color .35s }` is still easing, the captured "new" state is
+   actually the OLD colour. The circle then wipes in a pixel-identical image
+   (nothing appears to happen) and the live page fades to dark behind the
+   overlay 350ms later. Same for .bg-texture's opacity/filter. */
+html:active-view-transition,
+html:active-view-transition *,
+html:active-view-transition *::before,
+html:active-view-transition *::after {
+  transition: none !important;
+}
+
+/* The previous theme stays as a full-bleed snapshot underneath while the new
+   theme wipes in over it as a growing circle. The reference pen also animates
+   this layer with a .5s delay, but since ::view-transition-new sits above it
+   (z-index 1) and fully covers it by 0.5s, that reverse clip is never visible
+   — it only doubles the transition to 1s. Hence: none. */
+::view-transition-old(root) {
+  animation: none;
+  z-index: 0;
+}
+
+::view-transition-new(root) {
+  animation: theme-reveal 1s cubic-bezier(0.33, 1, 0.68, 1) forwards;
+  z-index: 1;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0% at var(--x) var(--y));
+  }
+
+  to {
+    clip-path: circle(150% at var(--x) var(--y));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
 }
 
 /* ==========================================================================
@@ -589,33 +678,65 @@ html[data-theme='dark'] .theme-icon--sun {
    Right Column — 6-Card Ascending Stacked Showcase
    Exact proportions from Light mode.png (stack x=1431..2954, h=992..1094)
    ========================================================================== */
+/* Deck container. Figma strips: 70.64px wide on a 1024 artboard at a 65px
+   pitch, the group ending at x=1025.6 — flush with the right edge. Container is
+   sized for the widest state (1 expanded at 304 + 4 strips = 564.6px = 55.13vw)
+   so a hover-expand has room, and the negative right margin pulls the group
+   hard against the viewport edge the way the artboard does. */
 .card-deck {
   position: relative;
-  width: 49.58vw;
-  height: min(75.03svh, 45vw);
+  width: 55.13vw;
+  /* Resting strips span the whole viewport in the redesign — they start at the
+     very top edge and bleed slightly past the fold, rather than sitting inside
+     the hero's content box. */
+  height: 100svh;
+  align-self: flex-start;
   flex-shrink: 0;
   z-index: 2;
+  margin-right: calc(-1 * var(--hero-margin-right));
 }
 
 .deck-card {
   position: absolute;
   bottom: 0;
-  width: 25.94%;
+  /* 22% wide on a 19.5% pitch, so each strip overlaps its left neighbour by
+     2.5%. That overlap is the point: at width == pitch two cards' borders sit
+     edge to edge and every internal boundary renders as TWO dashed lines 3px
+     apart, out of phase, which reads as a ragged gap (measured: 6px-wide dash
+     columns at every boundary in the screenshot). Sliding each strip over the
+     previous one buries the extra border and leaves a single keyline, which is
+     also how the artboard layers them (70.64 wide on a 65 pitch).
+
+     4 * 19.5 + 22 = 100%: strip 1 starts at the deck's left edge, strip 5 ends
+     exactly on its right edge. Hovered geometry is separate: 53.84% expanded,
+     12.51% collapsed at an 11.51% pitch (already 1% overlapped). */
+  width: 22%;
   background-color: var(--card-bg);
-  border: var(--stroke-w) solid var(--card-border);
-  border-radius: var(--card-radius);
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  padding: clamp(12px, 1.1vw, 20px);
+  /* Dashed keyline, BLACK at rest — the deck is entirely monochrome until
+     hover, the dashes included. Figma specifies strokeWeight 5 with dash
+     [12,12]; CSS border-style cannot set dash length, so the rhythm is
+     browser-default. Colour arrives via --accent on hover below. */
+  border: clamp(1.5px, 0.32vw, 3px) dashed var(--deck-dash);
+  border-radius: 0;
+  /* Children are absolutely positioned, so no flex box or padding needed. */
+  overflow: hidden;
+  padding: 0;
   transform-origin: center bottom;
   will-change: transform;
-  transition: background-color 0.28s ease, border-color 0.35s ease, box-shadow 0.3s ease;
+  /* Geometry transitions live here, not in JS, so the expand/squeeze cannot be
+     lost if the vendor bundle fails. cubic-bezier(0.33,1,0.68,1) is the same
+     ease the theme reveal uses. */
+  /* background-color / box-shadow stay fast: they are the cursor affordance, not
+     part of the layout change. */
+  transition: background-color 0.28s ease, box-shadow 0.3s ease,
+    border-color var(--deck-dur) var(--deck-ease),
+    left var(--deck-dur) var(--deck-ease),
+    width var(--deck-dur) var(--deck-ease),
+    height var(--deck-dur) var(--deck-ease);
   -webkit-tap-highlight-color: transparent;
 }
 
-.deck-card:hover,
-.deck-card:focus-visible {
+.deck-card.is-active {
   background-color: var(--card-bg-hover);
   box-shadow: var(--card-shadow);
 }
@@ -625,31 +746,329 @@ html[data-theme='dark'] .theme-icon--sun {
   box-shadow: var(--card-shadow-active);
 }
 
-/* Exact ascending staircase heights & overlapping offsets */
-.deck-card--1 { left: 0%;      height: 90.68%; z-index: 1; }
-.deck-card--2 { left: 21.67%;  height: 92.87%; z-index: 2; }
-.deck-card--3 { left: 34.67%;  height: 94.52%; z-index: 3; }
-.deck-card--4 { left: 47.87%;  height: 96.44%; z-index: 4; }
-.deck-card--5 { left: 60.87%;  height: 98.08%; z-index: 5; }
-.deck-card--6 { left: 74.06%;  height: 100%;   z-index: 6; }
+/* REST geometry. Five equal tiles at 0/20/40/60/80, each 20% wide, so they tile
+   the deck edge to edge with no daylight between keylines, no leading inset and
+   no bleed past the right edge — chosen over the artboard's own spacing, which
+   measured a 104 Figma pitch against an 88 Figma strip and so left ~16px of
+   bare background between every pair of strips.
 
-/* Minimal index badge: invisible at rest so initial render matches Light mode.png cleanly */
-.deck-card__index {
-  font-size: clamp(0.7rem, 0.78vw, 0.85rem);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--muted);
+   Heights keep the ascending, bottom-anchored staircase, which puts strip 1's
+   top ~9% below the fold as in the artboard.
+
+   The active layout is NOT in here: it lives in the [data-active] rules below,
+   because which slot each card lands in depends on which card is active. (main.js
+   sets that attribute from the pointer column and owns only the stacking and the
+   ripple — no inline left/width, so nothing here can be silently overridden.) */
+.deck-card--1 { left: 0%;    height: 90.68%; z-index: 1; }
+.deck-card--2 { left: 19.5%; height: 93.01%; z-index: 2; }
+.deck-card--3 { left: 39%;   height: 95.34%; z-index: 3; }
+.deck-card--4 { left: 58.5%; height: 97.67%; z-index: 4; }
+.deck-card--5 { left: 78%;   height: 100%;   z-index: 5; }
+
+/* --- Active state: the strip opens outward from its own column ---------------
+   The reveal frame is 53.84% wide (Figma: x 461 -> 765 of 1024) and sits centred
+   on the active strip's RESTING centre, clamped inside the deck, so activating
+   PHOTOGRAPHY opens over where PHOTOGRAPHY already is. Strips to its left
+   compress within the space on their side, strips to its right compress on
+   theirs, and the two outermost strips stay welded to the deck's edges, so the
+   silhouette never changes shape. All five drop the vertical stagger and align to
+   the deck's full height.
+
+   Centring it is what stops the images swapping. The old table sent whichever
+   strip was active to left: 0 — a relocation, not a squeeze. It crossed over every
+   strip that was to its left, so the left-to-right identity order broke in 4 of
+   the 5 states and strip 5's artwork travelled 62.1% of the deck (350px on the
+   artboard). Measured on this table: 0 order violations, worst own-travel 15.92%,
+   and no collapsed strip narrower than 10.0%. Strip 1's state lands its siblings
+   at 52.84 / 64.38 / 75.92 / 87.46 @ 12.54 wide against the artboard's
+   52.96 / 64.47 / 75.98 / 87.50 @ 12.51 — 0.12% apart, so the one state the
+   artboard actually draws is visually unchanged.
+
+   Generated by, not hand-tuned:
+     left = clamp(restCentre - 26.92, 10 * leftCount, 100 - 53.84 - 10 * rightCount)
+     group pitch = band / count, width = pitch + 1  (the 1% seam overlap)
+   See DECK-REVEAL-PLAN.md. Written per index because CSS cannot express
+   "the n-th slot after removing the active card".
+
+   KEYED TO .card-deck[data-active], NOT :hover. That was the flicker: :hover is
+   hit-tested against the geometry this rule set is about to change. Strip N
+   expands to left 0 and vacates the column the cursor is in, so the browser
+   drops the :hover, the layout snaps back, the cursor is over the strip again,
+   and it re-triggers. Simulated over a 0.1% sweep of the deck: the hovered
+   strip lost 24% of its own hoverable area at index 3 and 100% at indices 4 and
+   5 — those two could never hold a hover at all, which is why only strip 1 ever
+   looked like it worked. main.js sets data-active from the pointer's position
+   measured against the STATIC rest columns above, a number the layout cannot
+   alter, so the trigger is decoupled from the output and the same artboard
+   geometry stops oscillating. As a side effect the deck no longer needs :has()
+   (Baseline Jul 2023) — but it does now need JS for expansion, since the
+   attribute is written by main.js. */
+.card-deck[data-active] .deck-card {
+  height: 100%;
+}
+
+/* active: POSTER DESIGN */
+.card-deck[data-active="1"] .deck-card--1 { left: 0%; width: 53.84%; }
+.card-deck[data-active="1"] .deck-card--2 { left: 52.84%; width: 12.54%; }
+.card-deck[data-active="1"] .deck-card--3 { left: 64.38%; width: 12.54%; }
+.card-deck[data-active="1"] .deck-card--4 { left: 75.92%; width: 12.54%; }
+.card-deck[data-active="1"] .deck-card--5 { left: 87.46%; width: 12.54%; }
+
+/* active: VIDEO EDITING */
+.card-deck[data-active="2"] .deck-card--2 { left: 10.00%; width: 53.84%; }
+.card-deck[data-active="2"] .deck-card--1 { left: 0%; width: 11.00%; }
+.card-deck[data-active="2"] .deck-card--3 { left: 62.84%; width: 13.05%; }
+.card-deck[data-active="2"] .deck-card--4 { left: 74.89%; width: 13.05%; }
+.card-deck[data-active="2"] .deck-card--5 { left: 86.95%; width: 13.05%; }
+
+/* active: PHOTOGRAPHY */
+.card-deck[data-active="3"] .deck-card--3 { left: 23.08%; width: 53.84%; }
+.card-deck[data-active="3"] .deck-card--1 { left: 0%; width: 12.54%; }
+.card-deck[data-active="3"] .deck-card--2 { left: 11.54%; width: 12.54%; }
+.card-deck[data-active="3"] .deck-card--4 { left: 75.92%; width: 12.54%; }
+.card-deck[data-active="3"] .deck-card--5 { left: 87.46%; width: 12.54%; }
+
+/* active: MOBILE DEV */
+.card-deck[data-active="4"] .deck-card--4 { left: 36.16%; width: 53.84%; }
+.card-deck[data-active="4"] .deck-card--1 { left: 0%; width: 13.05%; }
+.card-deck[data-active="4"] .deck-card--2 { left: 12.05%; width: 13.05%; }
+.card-deck[data-active="4"] .deck-card--3 { left: 24.11%; width: 13.05%; }
+.card-deck[data-active="4"] .deck-card--5 { left: 89.00%; width: 11.00%; }
+
+/* active: WEB DESIGN */
+.card-deck[data-active="5"] .deck-card--5 { left: 46.16%; width: 53.84%; }
+.card-deck[data-active="5"] .deck-card--1 { left: 0%; width: 12.54%; }
+.card-deck[data-active="5"] .deck-card--2 { left: 11.54%; width: 12.54%; }
+.card-deck[data-active="5"] .deck-card--3 { left: 23.08%; width: 12.54%; }
+.card-deck[data-active="5"] .deck-card--4 { left: 34.62%; width: 12.54%; }
+
+/* Poster artwork fills the card. The design's strips are cropped frames of
+   much taller posters, so cover + top-anchor keeps the title block and faces
+   inside the visible band. */
+.deck-card__poster {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  /* Resting strips are monochrome in the mockup — Figma 129:661 is a "B/W
+     filter" rectangle with blendMode COLOR laid over the deck. grayscale plus
+     a light sepia reproduces that warm duotone without the overlay node. */
+  filter: grayscale(1) sepia(0.28) contrast(1.04) brightness(0.92);
+  transition: filter var(--deck-dur) var(--deck-ease);
+}
+
+/* --- Active: B&W → colour. The two artboards disagree about the keyline
+   colour, so: the EXPANDED strip keeps the dark dashes and gains full colour;
+   the four COLLAPSED strips gain the accent dashes and a maroon veil over the
+   artwork. Geometry is the [data-active] table above; layoutDeck() in main.js
+   only sets stacking, so the two cannot fight over `left`. */
+.deck-card.is-active,
+.deck-card.is-selected {
+  /* GSAP writes zIndex inline; only !important lifts an author rule over it,
+     and the expanded card must sit above its higher-numbered neighbours. */
+  z-index: 20 !important;
+}
+
+.deck-card.is-active .deck-card__poster,
+.deck-card.is-selected .deck-card__poster {
+  filter: none;
+}
+
+/* Maroon veil over the collapsed strips. Measured mid-card colour #843f3a /
+   #844444 over greyscale artwork solves to roughly rgba(154,51,51,.7). */
+.deck-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-color: var(--accent);
   opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.24s ease, transform 0.24s ease, color 0.35s ease;
+  transition: opacity var(--deck-dur) var(--deck-ease);
   pointer-events: none;
 }
 
-.deck-card:hover .deck-card__index,
-.deck-card:focus-visible .deck-card__index,
-.deck-card.is-selected .deck-card__index {
-  opacity: 0.72;
-  transform: translateY(0);
+/* The expanded strip keeps the dark dashes and the other four go accent. The
+   old rule said :not(:hover), which is the trigger the layout invalidates, and
+   its `.is-playing` fallback excluded :hover too — on a touch device, where
+   :hover never matches, that veiled the expanded card itself. .is-active is
+   written by the same code path as data-active, so the wash always agrees with
+   the geometry. */
+.card-deck[data-active] .deck-card:not(.is-active) {
+  border-color: var(--accent);
+}
+
+.card-deck[data-active] .deck-card:not(.is-active)::before {
+  opacity: 0.7;
+}
+
+/* Deliberately no "expanded card drops the overlay" rule: the overlay filter
+   sits on every card image at all times. */
+
+.deck-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Overlay filter on EVERY card image, at rest and on hover — the Figma gradient
+   supplied: stop 1 = #9A3333 at 0% opacity, stop 2 = #240D0D at 100%. The ramp
+   runs top to bottom (measured: the strips darken downward, e.g. the POS card
+   falls L=226 → L=128 between 25% and 95% of its height).
+
+   End alpha is 0.65 rather than the stop's literal 1.0. Fit from the reference:
+   the pale credits block baked into the Flicker poster reads L=129 at 85% height
+   against ~L=250 unfiltered, so alpha at that point is (250-129)/(250-20) = 0.53,
+   which a linear ramp puts at ~0.62 at 100%. A literal 1.0 would black out the
+   credit text that is clearly legible in the artboard. */
+.deck-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(154, 51, 51, 0) 0%, rgba(36, 13, 13, 0.65) 100%);
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+
+/* Vertical project strip. Figma spec: rotation -1.5606 rad (~-89.4deg),
+   Inter 12px uppercase, tracking 2.28, opacity .70, fill #f1efef. Written with
+   writing-mode rather than a bare rotate() so it stays centred whatever width
+   the card is scaled to. */
+.deck-card__label {
+  position: absolute;
+  /* Lower third, not centred. The reference labels occupy roughly 66-84% of the
+     card height (measured centre ~77%; the sample is noisy because the poster's
+     own credit block sits lower in the same column). 75% puts a ~150px tall
+     vertical label squarely in the bottom third of a full-viewport strip, and it
+     lands on the darkest part of the overlay gradient — which helps, because the
+     label is z-index 2 and paints above that wash. */
+  top: 75%;
+  left: 50%;
+  z-index: 2;
+  /* Explicit width is what makes the centring work. In vertical-rl the label's
+     block axis is horizontal, and leaving `width: auto` lets the shrink-to-fit
+     step size the box from the string's HORIZONTAL extent (~1.5em of glyphs vs a
+     ~90px-wide box). The single line then sits at the box's block-start edge —
+     the right side in vertical-rl — and `rotate(180deg)` mirrors that offset to
+     the left, which is exactly the 14-18px left-shift measured in the screenshot.
+     Pinning the box to one line's thickness removes the error before the mirror,
+     so translate(-50%) lands it dead centre. */
+  width: 1.5em;
+  transform: translate(-50%, -50%) rotate(180deg);
+  writing-mode: vertical-rl;
+  font-size: clamp(9px, 0.82vw, 12px);
+  font-weight: 500;
+  letter-spacing: 2.28px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--deck-label-ink);
+  opacity: 0.62;
+  transition: opacity var(--deck-dur) var(--deck-ease);
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.deck-card.is-active .deck-card__label,
+.deck-card.is-selected .deck-card__label {
+  /* Was 0.95 (brighter). Inverted on request: the revealed strip is 53.84% wide, so a
+     vertical discipline name sits dead centre over the poster's face — the same spot the
+     HOVER ME callout occupies at rest. Hiding only the ACTIVE strip's label is deliberate;
+     the four collapsed strips are 10-13% wide and their label is their only identity cue.
+     Safe for assistive tech: the label is aria-hidden and the role="status" region in
+     initCardDeck() already announces the discipline. Fades on --deck-dur, so it lands with
+     the geometry. */
+  opacity: 0;
+}
+
+/* --- HOVER ME callout ------------------------------------------------------
+   Over the mouth, and centred in the strip. Both are departures from the Light
+   mode v2 artboard, which puts the sticker's centre 62.2% down strip 3 — y 707 of
+   1140, her chest, two thirds of the way down the torso — and 2.0% left of centre.
+   Asked first to move it onto the mouth, then to centre it.
+
+   The mouth was found by colour, not by eye. The lips are the only strongly PINK
+   thing in that frame, and pink separates from skin on R + B - 2G: skin scores ~10,
+   hair ~15, the lips 55..70. Thresholded at 45..55 inside the face column the
+   survivors are ONE contiguous run, x 304..392 by y 476..501, centroid (348, 488),
+   with no second region anywhere in that column. Reading the lip CORNERS off the
+   same crop at 4x widens it to x 297..407 by y 474..509, so the full mouth centre is
+   (352, 491) of 760x1140. Both centroids land at 42.8% and 43.1% down, so top was
+   never in question — only left is a judgement call.
+
+   VERTICAL: top: 43%. Strip 3 at rest is 0.22*deckW x 0.9534*deckH, so its box
+   aspect is 0.204..0.517 across every supported viewport against the image's 0.667
+   — under object-fit: cover the HEIGHT always governs, and object-position: top
+   anchors the crop with no vertical offset. A fraction down the strip is therefore
+   exactly the same fraction down the poster, at any size: 491/1140 = 43.07%. That is
+   the axis that cannot drift. Corollary: the mouth is always 35/1140 = 3.07% of the
+   strip tall whatever the viewport, while the sticker is 6.1% of it (1440x900) up to
+   12.2% (phone, where clamp's 88px floor is wider than the strip and overflow:hidden
+   clips it) — so anywhere in 41.3%..44.3% covers, and 43% is the middle.
+
+   HORIZONTAL: left: 50%. Unlike top this axis IS viewport-dependent, because cover
+   cuts the width: the visible slice is 263*(deckW/deckH) source px wide and centred
+   on x 380, while the mouth sits at x 352. So the mouth is NOT itself centred — it
+   spans 14.2..61.6% of the strip at 1440x900, 17.8..60.5% at 16:9, 35.9..54.6% where
+   the deck goes landscape, 24.1..58.4% on a phone. Centring the sticker still
+   swallows that, because the sticker is 70% of the strip wide (83% at 1024, 103% on a
+   phone, where the 88px floor kicks in) and the mouth never exceeds 57% of it.
+
+   The honest cost, measured over fourteen window sizes: on a few, some of the mouth's
+   outer LEFT corner falls outside the sticker — 1.8 source px at 1440x900 (the corner
+   tip), 10.8px at 2560x1440 where the 174px cap holds the sticker to 56% of a 310px
+   strip, 15.3px at 1152x864 where the band narrows to 193px. Every one of those is the
+   corner, never the lips, and the pink core stays inside at all fourteen. Where the cap really
+   starts costing coverage — vw 2400 and up — a media query below nudges left to the mouth's own
+   centre instead of touching the cap, so the lettering keeps its designed size. Below 2400 the
+   value stays 50%: there the sticker is still 70% of the strip and centring costs at most 1.8px.
+
+   No rotate(): the tilt of 2.5 deg CCW measured on the reference is the asset's
+   own, and the PNG ships it. clamp() keeps the lettering legible at the 860px
+   breakpoint (a strip is ~123px there) and stops it upscaling past its natural
+   174px on wide viewports, where 70% of a 264px strip would be 185px. */
+.deck-card__tag {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  width: clamp(88px, 70%, 174px);
+  height: auto;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: opacity var(--deck-dur) var(--deck-ease);
+}
+
+/* A one-shot affordance: gone the moment anything opens. Keyed to [data-active]
+   rather than to the active card, so it also hides when strip 3 is squeezed to
+   12.54% wide while a neighbour reveals — 70% of that sliver would crush it. */
+/* Wide screens only. The clamp's 174px ceiling starts binding once a strip is 248.6px wide —
+   vw 2050 on 16:9 — and past that the sticker stops growing with the strip, so from the strip's
+   centre it can no longer reach the mouth's left corner. 39% is the mouth's OWN centre: the band is
+   centred on x 380 and the mouth sits at x 352, and that 28px shortfall is 19.3/aspect of the strip
+   (the band is 263*(deckW/deckH) = 145*aspect source px wide), i.e. 39.1% at 16:9 and 16:10.
+   Measured over seven >=2400 windows this removes the exposure entirely at 2400x1350, 2560x1440,
+   2880x1620, 3440x1440 and 2560x1080; 3840x2160 still loses 13.7 source px because a 174px sticker is
+   only 37% of a 466px strip there — narrower than the mouth, so no placement covers it. Below 2400
+   nothing changes: the sticker is still 70% of the strip, and 50% was measured to cost at most 1.8px
+   of the corner tip at 1440x900. Kept out of the base rule so the centring the page was asked for is
+   what shows at the sizes the design is for. */
+@media (min-width: 2400px) {
+  .deck-card__tag {
+    left: 39%;
+  }
+}
+
+.card-deck[data-active] .deck-card__tag {
+  opacity: 0;
 }
 
 /* ==========================================================================
@@ -960,5 +1379,504 @@ html[data-theme='dark'] .contact-modal__close:hover {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Full-poster lightbox
+   Opened when a pinned deck strip is activated again. Mirrors .contact-modal's
+   conventions deliberately (fixed inset, z-index 60, --modal-backdrop, body.modal-open
+   scroll lock, hidden attribute + display:none) so there is one modal language on the
+   page rather than two.
+
+   Why a lightbox instead of a wider strip: the reveal frame is 0.53 in aspect while the
+   760x1140 posters are 0.667, so under object-fit:cover the strip can only ever show
+   79.2% of a poster's width on a 16:9 desktop — full width inside the deck would need a
+   68% frame (60% of the deck) and the collapsed strips would fall to 8.0%. Here nothing
+   competes: the deck keeps the artboard's 53.84% frame and the 10% neighbour floor, and
+   the whole poster appears at 1:1.
+   ========================================================================== */
+.lightbox[hidden] {
+  display: none;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.lightbox__backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: var(--modal-backdrop);
+  /* 4px -> 9px: the scrim now also carries the depth-of-field cue, so the poster reads as the
+     focused subject against a genuinely defocused page rather than a merely dimmed one. */
+  backdrop-filter: blur(9px) saturate(1.15);
+  -webkit-backdrop-filter: blur(9px) saturate(1.15);
+}
+
+.lightbox__panel {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* 520px caps the rendered width below the smallest source (600px), so the poster is
+     always DOWNSCALED, never upscaled: crisp at every viewport with the assets the repo
+     already ships. The originals were optimised 12.9MB -> 556KB at '760x1300>', so a
+     panel wider than ~760px would have to resample art that is no longer available. */
+  width: min(92vw, 520px);
+  max-height: calc(100svh - 40px);
+  /* The caption MUST sit on a known surface, not on the scrim. Measured on the rendered
+     lightbox (image-18.png): the blurred backdrop under the caption reads rgb(47, 40, 30),
+     so --ink #1a1717 came out at 1.22:1 and --accent at 1.62:1 — both far under WCAG AA's
+     4.5:1, which is why the project name is invisible in the screenshot. Putting the caption
+     inside a --card-bg panel makes the ratio deterministic in both themes: ink 15.56:1 and
+     accent 7.88:1 (light), dark accent #f28b82 6.53:1. Mirrors .contact-modal__panel. */
+  padding: 12px;
+  background-color: var(--card-bg);
+  border: 1.5px solid var(--card-border);
+  border-radius: 16px;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.28);
+}
+
+/* The image is the content here, so it gets real alt text (the strip's own <img> is
+   alt="" because it sits inside a labelled button). contain + max-height guarantees the
+   whole poster is visible without cropping at any aspect ratio. */
+/* The stage is two stacked copies of ONE bitmap, each sized to the <img>'s own box (the img
+   defines that box, so contain/cover maths is never repeated here):
+
+   1. .lightbox__img      the artwork, unfiltered
+   2. .lightbox__defocus  a blurred, radially masked copy -> soft corners, sharp centre
+
+   The chromatic aberration is gone. It was a third layer -- the same pixels isolated to red and
+   screen-blended over a cyan-only base -- and BOTH halves had to leave together: the cyan filter
+   on the <img> existed only so the red copy could be added back without doubling, so dropping the
+   overlay while keeping that filter would have rendered every poster teal.
+   overflow:hidden still clips the defocus copy to the frame; isolation:isolate goes with the
+   blend mode it was containing. */
+.lightbox__stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  /* The swipe target. pan-y still lets a touch visitor scroll vertically; the horizontal axis
+     belongs to the carousel. */
+  touch-action: pan-y;
+}
+
+.lightbox__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* 200 not 150: the control bar is a new row under the caption (~40px + gap). On 1080px that
+     still leaves 880px of height against a 744px natural fit, so the 600x1300 shots remain
+     height-bound exactly as before — nothing about the framing regressed. */
+  max-height: calc(100svh - 200px);
+  object-fit: contain;
+}
+
+
+.lightbox__defocus {
+  position: absolute;
+  inset: -24px;
+  background-image: var(--art-src, none);
+  /* The subtraction is the whole trick: inset:-24px already makes this box 48px wider than the
+     frame, so background-size must SHRINK by 48px to land back on the img's exact w x h,
+     centred. Get this sign wrong and the copy is 8% oversized — visibly misregistered against the
+     sharp centre. The oversize exists because blur(7px) otherwise pulls transparent pixels in at
+     the box edge and paints a dark seam exactly where the mask is strongest; 24px of real image
+     on every side covers its kernel, and overflow:hidden clips what hangs outside. */
+  background-size: calc(100% - 48px) calc(100% - 48px);
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(7px) saturate(1.06);
+  /* This was display:none, switched on by .has-lens, which existed to guard the url(#id) channel
+     filters. The layer itself uses plain CSS functions (blur, saturate, mask) that degrade on
+     their own, so it needs no capability gate. */
+  display: block;
+  /* transparent through the middle, opaque at the rim: only the corners lose sharpness, which
+     is where a fast lens actually loses it. Prefixed because Safari still needs -webkit-. */
+  -webkit-mask-image: radial-gradient(72% 56% at 50% 50%, transparent 52%, #000 100%);
+  mask-image: radial-gradient(72% 56% at 50% 50%, transparent 52%, #000 100%);
+  pointer-events: none;
+}
+
+/* Applied on open AND on every step, restarted from JS by dropping the class, forcing a reflow
+   and re-adding it. Direction-aware: stepping forward drifts left, back drifts right. Under
+   prefers-reduced-motion no animation is declared at all; the defocus copy survives because a
+   static softness is not motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .lightbox.is-focusing .lightbox__stage {
+    animation: lb-focus 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .lightbox.is-focusing.is-back .lightbox__stage {
+    animation-name: lb-focus-back;
+  }
+}
+
+@keyframes lb-focus {
+  from { opacity: 0.35; transform: translateX(14px) scale(1.025); filter: blur(16px); }
+  to   { opacity: 1;    transform: translateX(0) scale(1);        filter: blur(0); }
+}
+
+@keyframes lb-focus-back {
+  from { opacity: 0.35; transform: translateX(-14px) scale(1.025); filter: blur(16px); }
+  to   { opacity: 1;    transform: translateX(0) scale(1);         filter: blur(0); }
+}
+
+/* Control bar: prev / counter + dots / next, UNDER the art rather than over it. The panel is
+   520px and the dialog exists to show the whole poster, so overlaying arrows would cover the
+   thing being revealed — and a solid --card-bg bar keeps --ink at 14.87:1 instead of putting
+   controls over artwork of unknown luminance, which is the exact mistake the caption made. */
+.lightbox__bar {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+}
+
+.lightbox__nav {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--card-border);
+  border-radius: 50%;
+  background-color: var(--card-bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.lightbox__nav svg {
+  width: 20px;
+  height: 20px;
+}
+
+.lightbox__nav:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.lightbox__nav:active {
+  transform: scale(0.94);
+}
+
+.lightbox__progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.lightbox__count {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.lightbox__dots {
+  display: flex;
+  gap: 6px;
+}
+
+.lightbox__dots i {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--ink);
+  opacity: 0.22;
+}
+
+.lightbox__dots i.is-on {
+  opacity: 1;
+  background-color: var(--accent);
+}
+
+/* No filter, no gate: nothing in the dialog references url(#id) any more, so there is no
+   unresolvable reference for a .has-lens style to protect against. The defocus layer's own
+   fallback is intrinsic -- without mask-image support it is simply a uniform 7px soft layer
+   rather than a colour-shifted one. */
+.lightbox__caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.lightbox__discipline {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.lightbox__project {
+  font-size: 0.8rem;
+  /* 0.72 opacity was tuned against a page background; on --card-bg it still clears AA
+     (~5.9:1 for the ink composite), but 0.82 keeps a margin on the darker text. */
+  opacity: 0.82;
+  text-align: right;
+}
+
+.lightbox__close {
+  position: absolute;
+  /* Inside the panel, over the poster's top-right corner. 36px rather than the 40px the
+     carousel arrows use: this is the one control that overlaps artwork, so the smallest
+     footprint costs the fewest pixels of the thing being revealed. */
+  top: 18px;
+  right: 18px;
+  width: 36px;
+  height: 36px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--card-border);
+  border-radius: 50%;
+  background-color: var(--card-bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lightbox__close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.lightbox__close:hover {
+  color: var(--accent);
+}
+
+/* ==========================================================================
+   About Me — Light mode v2
+   Figma node 129:420 (1024x1077). The hero occupies the first 486px; this
+   section is the remaining 591px. Artboard grid: 5 columns x 174px,
+   19px gutters, 39px side offsets. Portrait node 129:384 measures 611x827,
+   which is the aspect ratio used below.
+   ========================================================================== */
+.about {
+  position: relative;
+  z-index: 1;
+  background-color: var(--about-bg);
+  color: var(--ink);
+  overflow: hidden;
+  transition: background-color 0.35s ease;
+}
+
+/* Oversized rotated wordmark sitting behind the portrait. */
+.about__wordmark {
+  position: absolute;
+  left: -0.35em;
+  bottom: 42%;
+  font-size: clamp(54px, 9vw, 132px);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--wordmark-stroke);
+  transform: rotate(-90deg);
+  transform-origin: left bottom;
+  pointer-events: none;
+  user-select: none;
+}
+
+.about__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.28fr) minmax(0, 0.9fr);
+  align-items: end;
+  gap: clamp(20px, 3.4vw, 48px);
+  /* No bottom padding: the portrait must reach the closing strip. The text
+     columns get their own offset instead. */
+  padding: clamp(44px, 8vw, 92px) var(--hero-margin-right) 0 var(--hero-margin-left);
+}
+
+.about__copy,
+.roles {
+  padding-bottom: clamp(28px, 4vw, 56px);
+}
+
+/* The portrait has a pure-black (#000) background, so it is presented as an
+   unframed bleed rather than a card: it sits flush against the closing strip,
+   which is also #000, and the two merge with no visible seam. Do not add
+   border-radius or a background here — that reintroduces the edge. */
+.about__portrait {
+  position: relative;
+  z-index: 3;
+  margin: 0;
+  align-self: end;
+  line-height: 0;
+}
+
+.about__portrait img {
+  width: 100%;
+  height: auto;
+  display: block;
+  /* Native 832x1244 is taller than the design's 611x827 slot; top-aligning
+     keeps the head and hands in frame if the column ever clips. */
+  object-fit: cover;
+  object-position: top center;
+}
+
+/* Only shown when assets/portrait.jpg is absent. */
+.about__portrait.is-missing {
+  min-height: 220px;
+  border: 1.5px dashed var(--wordmark-stroke);
+  border-radius: 14px;
+}
+
+.about__portrait-fallback {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+}
+
+.about__portrait:not(.is-missing) .about__portrait-fallback {
+  display: none;
+}
+
+.about__label {
+  margin: 0 0 clamp(12px, 1.6vw, 20px);
+  font-size: clamp(11px, 0.85vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.about__bio p {
+  margin: 0 0 0.85em;
+  font-size: clamp(12px, 0.95vw, 15px);
+  font-weight: 300;
+  line-height: 1.7;
+  letter-spacing: -0.01em;
+  color: var(--subtitle-color);
+}
+
+/* Role card, drawn as a bordered panel with a decorative scroll track. */
+.roles {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  gap: 10px;
+  padding: clamp(14px, 1.6vw, 22px);
+  border: 1.5px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background-color: var(--card-bg);
+  box-shadow: var(--card-shadow);
+}
+
+.roles__title {
+  margin: 0;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  color: var(--muted);
+}
+
+.roles__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex: 1;
+}
+
+.roles__list li {
+  font-size: clamp(10px, 0.8vw, 12.5px);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--wordmark-stroke);
+}
+
+.roles__list li:last-child {
+  border-bottom: 0;
+}
+
+.roles__scrollbar {
+  align-self: stretch;
+  width: 6px;
+  border-radius: 999px;
+  background-color: var(--wordmark-stroke);
+  flex-shrink: 0;
+}
+
+.roles__thumb {
+  display: block;
+  width: 100%;
+  height: 38%;
+  margin-top: 12%;
+  border-radius: 999px;
+  background-color: var(--accent);
+}
+
+/* Full-bleed closing statement. Measured off the supplied crop (1108x117): the
+   bar is ~10.6% of its own width tall, with ~4.4vw type on a 1.15 line box, so
+   vertical padding lands near 2.6vw. Bar is #000 and type #f5eeee — both
+   sampled from the artwork, and #000 is also what lets the portrait above
+   (pure srgb(0,0,0) corners) bleed into it without a seam. */
+.creed {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: clamp(12px, 2vw, 40px);
+  margin: 0;
+  padding: clamp(16px, 2.6vw, 44px) var(--hero-margin-right) clamp(16px, 2.6vw, 44px) var(--hero-margin-left);
+  background-color: var(--creed-bg);
+  color: var(--creed-ink);
+  font-weight: 700;
+  font-size: clamp(18px, 4.4vw, 58px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.creed__mid {
+  white-space: nowrap;
+}
+
+/* Three groups cannot share one line on a narrow bar. */
+@media (max-width: 700px) {
+  .creed {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    row-gap: 0;
+  }
+}
+
+@media (max-width: 860px) {
+  .about__inner {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .about__portrait {
+    max-width: 46vw;
+  }
+
+  .about__wordmark {
+    bottom: auto;
+    top: 8%;
   }
 }
