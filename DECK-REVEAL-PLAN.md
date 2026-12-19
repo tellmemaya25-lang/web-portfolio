@@ -2,10 +2,11 @@
 
 Parts A and B were the geometry questions. **Part C shipped the answer that beat them
 (a lightbox).** Part D is the research into presenting the five works themselves, and it
-found one real defect plus one cheap win.
+found one real defect plus one cheap win, and Part E is what came of acting on it.
 
-> **Status.** A, B, C are done. D1 (caption contrast) **shipped** in `a64a955`. Everything
-> else in D is a **proposal, not applied** — awaiting a go-ahead.
+> **Status.** A, B, C are done. D1 (caption contrast) **shipped** in `a64a955`. **Part E shipped**
+> (one-click activation, the carousel, the lens treatment). Everything else in D remains a
+> **proposal, not applied** — D2 and D3 are still awaiting a go-ahead.
 
 ---
 
@@ -165,11 +166,13 @@ a looping strip would need pause/stop control to stay WCAG-conformant, and it co
 
 ## D6. Things deliberately not recommended
 
-* **Prev/next inside the lightbox.** Research consensus is that a 5-item gallery still earns
-  arrow-key navigation, a wrapped-at-the-ends pair of buttons and an `aria-live` "3 of 5" counter,
-  with the neighbouring image preloaded. But the deck is already the navigator — the strips are the
-  index, and clicking a strip is one move away. Adding a second navigation model on top of the deck
-  doubles the states `initNavigation` must unwind and invites focus bugs for ~zero discovery gain.
+* ~~**Prev/next inside the lightbox.**~~ **Reversed on request; shipped as Part E.** The reasoning
+  that rejected it was that the deck is already the navigator, so a second navigation model doubles
+  the states `initNavigation` must unwind for little discovery gain. That argument held only while
+  the dialog was a static single image; once the owner asked for a slideshow, the ask outranked it.
+  What the research prescribed was adopted rather than improvised: a live `N of 5` counter, wrapped
+  ends instead of disabled ones, preloaded neighbours, a distance-or-velocity swipe threshold,
+  controls outside the caption, and a real three-control focus ring.
 * **Zoom/pan.** Capped by the source: 760 px native at a 616 px panel leaves under 1.2× headroom
   before upscaling, well below the 4–8× zoom convention. Zoom is only defensible for genuinely
   high-resolution media, and the `664f3ca` pass (12.9 MB → 556 KB) means **there is no higher tier
@@ -188,3 +191,93 @@ a looping strip would need pause/stop control to stay WCAG-conformant, and it co
   so the dialog keeps showing the whole frame. No new tiers, so no `srcset`.
 * Both screenshots name a real person ("Jeremiah") in production UI. If that is not the visitor,
   it is a live data disclosure and worth resolving before the site is public, independent of layout.
+
+---
+
+# Part E — one click, a carousel, and a lens (shipped)
+
+## E1. Two-step activation is gone
+
+One click on any strip now pins it **and** opens the dialog on that poster. The pin is written
+before the dialog appears, so the deck is already on the right strip while the panel animates in.
+
+The trade: a strip press no longer *releases* a pin, because with a dialog arriving on top of it,
+a same-press unpin was unreachable anyway. Release now belongs to Escape, the outside click, and
+`deck.reset()` — all three already existed.
+
+That exposed a latent bug worth recording: the deck's click-outside handler ran on any click
+outside `#works`, and the dialog is a **body-level** node by design, so every press inside the
+lightbox — an arrow, a swipe, the scrim — was read as "clicked away" and collapsed the strip being
+viewed. It went unnoticed while the dialog had exactly one control (close, which resets anyway).
+With a carousel it becomes visible: stepping could unpin the deck under your feet. Now guarded by
+`modal-open`, which both dialogs already set.
+
+## E2. The carousel
+
+`prev / counter + dots / next` sits in a **bar under the art**, not over it. The panel is 520px and
+the dialog exists to show a whole poster, so overlaying arrows would cover the thing being revealed
+— and a bar on `--card-bg` keeps the glyphs at 14.87:1 instead of placing controls over artwork of
+unknown luminance, the exact mistake D1 fixed.
+
+| affordance | behaviour | why |
+|---|---|---|
+| arrows | wrap around | 5 items with an always-visible counter; a dead end is the worse convention |
+| `←` `→` `Home` `End` | same ring | lightbox consensus: keyboard parity with the buttons |
+| counter `3 of 5` | `role="status"` + `aria-live="polite"` | swipe and arrow steps must be announced like a click's |
+| dots | static, `aria-hidden` | 5 extra tab stops for no information the counter lacks |
+| swipe | `\|dx\| >= 44` **or** `\|dx\| >= 18 and dx/dt >= 0.5` | distance *or* velocity: a slow drag and a flick both count, a tap does not |
+| neighbours | `new Image()` at both ends | costs 0 bytes — same URLs the strips already loaded |
+
+Focus: the dialog is still the entry point (so its `aria-labelledby` reads the project name aloud),
+and Tab rotates `prev → next → close → prev`. Three controls, and `focusin` is watched to prove no
+press escapes onto the page behind.
+
+## E3. Blur and chromatic aberration
+
+The effect is **two layers of one bitmap**, not a recolour. `#lb-ch-cyan` reduces the `<img>` to its
+green+blue channels; `#lb-ch-r` draws the same pixels red-only, screen-blended, at `scale(1.004)`.
+Screen-blending channel-isolated copies is exact addition, so **at scale(1) the two recombine to the
+original image** — which is why the treatment can sweep from a ~15px fringe down to ~1px and never
+read as a colour tint. Scaling (rather than translating) also means the displacement **grows with
+radius, which is how transverse chromatic aberration behaves in a real lens** — nil in the centre,
+worst in the corners.
+
+* `lb-ca` sweeps `scale(1.06) → 1.004` on open and on every step.
+* `lb-focus` pulls the stage out of `blur(16px)`, `opacity 0.35` and a 14px directional drift, with
+  `is-back` mirroring it, so a poster visibly *comes into focus* from the side you came from.
+* A third copy is blurred 7px and radially masked so only the corners soften — lens defocus, and it
+  hides the red layer's own edge.
+* The scrim went 4px → 9px so the page behind reads as out-of-field.
+* All animation is declared only inside `prefers-reduced-motion: no-preference`; the faint resting
+  fringe survives because a colour treatment is not motion. Nothing loops, so WCAG 2.2.2 stays moot.
+
+Two failure modes closed while building it. `color-interpolation-filters="sRGB"` is required on both
+filters — the SVG default is linearRGB, which would gamma-round-trip the pixels and break the exact
+recombination. And because a `url(#id)` reference that fails to resolve would leave a full-colour
+image with a red copy screen-blended across it, `.has-lens` is applied **only after JS confirms both
+defs exist**; the fallback is a plain poster.
+
+## E4. Verification
+
+A jsdom harness (`/tmp/jstest/carousel.js`) now *drives* the real functions extracted from
+`main.js` — 78 behavioural checks: one-click open plus pin in the same press, wrap in both
+directions from every entry point, counter and dot sync, the three-control focus ring with a
+`focusin` tripwire, the exact swipe thresholds (a 3px drag and a slow 20px drag must do nothing),
+layer re-pointing per slide, the `has-lens` fallback, and focus restoration to the originating strip.
+Static gates add 60 (`L1–L21` cover what jsdom cannot see: filter defs, blend isolation, mask
+prefixes, the `inset`/`background-size` arithmetic) plus the untouched deck (19) and callout (24)
+gates. **181 checks, all passing.**
+
+Caught by reading the numbers back rather than by luck: the defocus layer was first written as
+`inset: -12px` with `calc(100% + 24px)` — the inset had *already* grown the box by 24px, so the copy
+rendered 8% oversized and misregistered against the sharp centre. `L10b` now asserts the two numbers
+cancel out.
+
+## E5. Still open
+
+* **`object-position: 88%` on `ccs-pos`** (D3) — one line, still awaiting a go.
+* **`width: min(94vw, 640px)`** (D2) — +56% area on the three posters, no cost to the phone shots.
+  Left at 520 deliberately: this turn changed the dialog's behaviour *and* its look, and stacking an
+  unrequested size change on top makes it harder to tell which one you are reacting to.
+* **Device frames for `daymark` / `ccs-pos`** and the `Web design` label contradiction (D4) — need
+  new source art, so they are yours to produce.

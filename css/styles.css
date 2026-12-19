@@ -1363,8 +1363,10 @@ html[data-theme='dark'] .contact-modal__close:hover {
   position: absolute;
   inset: 0;
   background-color: var(--modal-backdrop);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  /* 4px -> 9px: the scrim now also carries the depth-of-field cue, so the poster reads as the
+     focused subject against a genuinely defocused page rather than a merely dimmed one. */
+  backdrop-filter: blur(9px) saturate(1.15);
+  -webkit-backdrop-filter: blur(9px) saturate(1.15);
 }
 
 .lightbox__panel {
@@ -1373,7 +1375,7 @@ html[data-theme='dark'] .contact-modal__close:hover {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   /* 520px caps the rendered width below the smallest source (600px), so the poster is
      always DOWNSCALED, never upscaled: crisp at every viewport with the assets the repo
      already ships. The originals were optimised 12.9MB -> 556KB at '760x1300>', so a
@@ -1396,13 +1398,204 @@ html[data-theme='dark'] .contact-modal__close:hover {
 /* The image is the content here, so it gets real alt text (the strip's own <img> is
    alt="" because it sits inside a labelled button). contain + max-height guarantees the
    whole poster is visible without cropping at any aspect ratio. */
+/* The stage is the lens. Three stacked copies of ONE bitmap, each sized to the <img>'s own
+   box (the img defines that box, so contain/cover maths is never repeated here):
+
+   1. .lightbox__img      filtered to cyan (G+B) by #lb-ch-cyan
+   2. .lightbox__ca       the same pixels filtered to red by #lb-ch-r, screen-blended on top
+                          and scaled slightly up -> chromatic aberration
+   3. .lightbox__defocus  a blurred, radially masked copy -> soft corners, sharp centre
+
+   Screen-blending channel-isolated copies is exact addition, so at scale(1) layers 1+2
+   reproduce the original image bit-for-bit: the whole treatment is a pure function of the
+   offset and never reads as a colour tint. overflow:hidden clips the scaled-up copies to the
+   frame, and isolation:isolate keeps the screen blend inside this group instead of lighting up
+   the panel behind it. */
+.lightbox__stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 10px;
+  /* The swipe target. pan-y still lets a touch visitor scroll vertically; the horizontal axis
+     belongs to the carousel. */
+  touch-action: pan-y;
+}
+
 .lightbox__img {
   display: block;
   width: 100%;
   height: auto;
-  max-height: calc(100svh - 150px);
+  /* 200 not 150: the control bar is a new row under the caption (~40px + gap). On 1080px that
+     still leaves 880px of height against a 744px natural fit, so the 600x1300 shots remain
+     height-bound exactly as before — nothing about the framing regressed. */
+  max-height: calc(100svh - 200px);
   object-fit: contain;
-  border-radius: 10px;
+}
+
+.lightbox__ca {
+  position: absolute;
+  inset: 0;
+  background-image: var(--ca-src, none);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  /* 1.004 moves the red channel ~1px at the frame edge (496/2 * 0.004): readable as lens
+     fringing, short of a misprint. 1.06 mid-transition is ~15px, the deliberate refocus beat. */
+  transform: scale(1.004);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  display: none;
+}
+
+.lightbox__defocus {
+  position: absolute;
+  inset: -24px;
+  background-image: var(--ca-src, none);
+  /* The subtraction is the whole trick: inset:-24px already makes this box 48px wider than the
+     frame, so background-size must SHRINK by 48px to land back on the img's exact w x h,
+     centred. Get this sign wrong and the copy is 8% oversized — visibly misregistered against the
+     sharp centre. The oversize exists because blur(7px) otherwise pulls transparent pixels in at
+     the box edge and paints a dark seam exactly where the mask is strongest; 24px of real image
+     on every side covers its kernel, and overflow:hidden clips what hangs outside. */
+  background-size: calc(100% - 48px) calc(100% - 48px);
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(7px) saturate(1.06);
+  display: none;
+  /* transparent through the middle, opaque at the rim: only the corners lose sharpness, which
+     is where a fast lens actually loses it. Prefixed because Safari still needs -webkit-. */
+  -webkit-mask-image: radial-gradient(72% 56% at 50% 50%, transparent 52%, #000 100%);
+  mask-image: radial-gradient(72% 56% at 50% 50%, transparent 52%, #000 100%);
+  pointer-events: none;
+}
+
+/* Applied on open AND on every step, restarted from JS by dropping the class, forcing a reflow
+   and re-adding it. Direction-aware: stepping forward drifts left, back drifts right. Under
+   prefers-reduced-motion no animation is declared at all, and the faint resting CA/defocus
+   survive because they are a colour treatment, not motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .lightbox.is-focusing .lightbox__stage {
+    animation: lb-focus 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .lightbox.is-focusing.is-back .lightbox__stage {
+    animation-name: lb-focus-back;
+  }
+
+  .lightbox.is-focusing .lightbox__ca {
+    animation: lb-ca 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes lb-focus {
+  from { opacity: 0.35; transform: translateX(14px) scale(1.025); filter: blur(16px); }
+  to   { opacity: 1;    transform: translateX(0) scale(1);        filter: blur(0); }
+}
+
+@keyframes lb-focus-back {
+  from { opacity: 0.35; transform: translateX(-14px) scale(1.025); filter: blur(16px); }
+  to   { opacity: 1;    transform: translateX(0) scale(1);         filter: blur(0); }
+}
+
+@keyframes lb-ca {
+  from { transform: scale(1.06); }
+  to   { transform: scale(1.004); }
+}
+
+/* Control bar: prev / counter + dots / next, UNDER the art rather than over it. The panel is
+   520px and the dialog exists to show the whole poster, so overlaying arrows would cover the
+   thing being revealed — and a solid --card-bg bar keeps --ink at 14.87:1 instead of putting
+   controls over artwork of unknown luminance, which is the exact mistake the caption made. */
+.lightbox__bar {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+}
+
+.lightbox__nav {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--card-border);
+  border-radius: 50%;
+  background-color: var(--card-bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.lightbox__nav svg {
+  width: 20px;
+  height: 20px;
+}
+
+.lightbox__nav:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.lightbox__nav:active {
+  transform: scale(0.94);
+}
+
+.lightbox__progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.lightbox__count {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.lightbox__dots {
+  display: flex;
+  gap: 6px;
+}
+
+.lightbox__dots i {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--ink);
+  opacity: 0.22;
+}
+
+.lightbox__dots i.is-on {
+  opacity: 1;
+  background-color: var(--accent);
+}
+
+/* The lens is opt-in: JS sets .has-lens only after both filter defs resolve, so a browser that
+   cannot reference url(#id) from a filter shows the plain poster rather than a poster with a red
+   duplicate screen-blended across it. Same three declarations, re-armed. */
+.lightbox.has-lens .lightbox__img {
+  filter: url(#lb-ch-cyan);
+}
+
+.lightbox.has-lens .lightbox__ca {
+  display: block;
+  filter: url(#lb-ch-r);
+}
+
+.lightbox.has-lens .lightbox__defocus {
+  display: block;
+}
+
+/* Referenced by url(#id), so the host <svg> must not occupy layout. */
+.lightbox__filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
 .lightbox__caption {
@@ -1431,8 +1624,9 @@ html[data-theme='dark'] .contact-modal__close:hover {
 
 .lightbox__close {
   position: absolute;
-  /* Inside the panel now: the panel gained a solid background, and a control at -6px would
-     overhang it onto the scrim. Sits over the poster's top-right corner, as before. */
+  /* Inside the panel, over the poster's top-right corner. 36px rather than the 40px the
+     carousel arrows use: this is the one control that overlaps artwork, so the smallest
+     footprint costs the fewest pixels of the thing being revealed. */
   top: 18px;
   right: 18px;
   width: 36px;

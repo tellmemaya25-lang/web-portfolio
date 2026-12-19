@@ -363,7 +363,7 @@
        (click, keyboard focus) and never from pointermove, which would fire on every
        column the cursor sweeps past. */
     const deckStatus = deck.querySelector('.deck-status');
-    const announce = (idx) => {
+    const announce = (idx, opened) => {
       if (!deckStatus) return;
       if (idx === -1) {
         deckStatus.textContent = 'All project strips collapsed.';
@@ -371,7 +371,13 @@
       }
       const label = cards[idx].querySelector('.deck-card__label');
       deckStatus.textContent =
-        `${label ? label.textContent.trim() : 'Strip'} expanded. Activate again for the full poster.`;
+        // "Activate again" was the two-step instruction. A click now does both at once, so the
+        // wording has to depend on what actually happened: focus/hover only expands a strip, while
+        // a press also has the dialog coming up over it. Position stays unsaid here because the
+        // dialog owns its own live counter, and two regions announcing the same index is noise.
+        label
+          ? `${label.textContent.trim()} expanded. ${opened ? 'Full poster open.' : 'Activate for the full poster.'}`
+          : 'Strip expanded.';
     };
 
     const syncDeck = () => {
@@ -496,24 +502,32 @@
 
       card.addEventListener('click', (e) => {
         e.stopPropagation();
-        /* Two-step activation: the first click pins the strip open (needed on touch, where
-           there is no hover to preview with), the second opens the full poster. Purely
-           additive — nothing that used to happen on a click was removed — because the strip
-           is a 0.53-aspect window and the 760x1140 art is 0.667, so a revealed strip still
-           hides 20.8% of the poster's width and the tall posters ~12% of their height. */
-        if (selectedCardIndex === idx && typeof onReveal === 'function') {
-          onReveal(idx, card);
-          return;
+        /* ONE click now does both halves: pin the strip, then open the full-poster carousel
+           on it. The pin is applied first so the deck is already on this strip while the
+           dialog animates in, and still is after it closes. Nothing toggles off on a strip
+           press any more — releasing a pin is what Escape, the outside click below and
+           deck.reset() are for, and with a dialog arriving on top of the strip a same-press
+           unpin would be unreachable in practice anyway. */
+        if (selectedCardIndex !== idx) {
+          selectedCardIndex = idx;
+          syncDeck();
         }
-        selectedCardIndex = selectedCardIndex === idx ? -1 : idx;
-        syncDeck();
-        announce(selectedCardIndex);
+        if (typeof onReveal === 'function') onReveal(idx, card);
+        // after the pin, so the status line describes the state the visitor is now in
+        announce(idx, true);
       });
     });
 
     // Clicking outside the deck clears any locked card selection
     document.addEventListener('click', (e) => {
-      if (selectedCardIndex !== -1 && !deck.contains(e.target)) {
+      // While a dialog is open its clicks land outside the deck BY DESIGN (both are body-level
+      // nodes), and must not be read as "clicked away" — that would collapse the very strip the
+      // visitor is looking at, under a dialog that then closes onto an unpinned deck.
+      if (
+        selectedCardIndex !== -1 &&
+        !document.body.classList.contains('modal-open') &&
+        !deck.contains(e.target)
+      ) {
         selectedCardIndex = -1;
         syncDeck();
         announce(-1);
@@ -741,12 +755,29 @@
    * to the trigger, GSAP entrance gated on prefers-reduced-motion — so the page has one modal
    * language rather than two.
    */
+  /* Full-poster CAROUSEL. One click on a strip opens it on that strip, and the deck stays
+     pinned underneath while the dialog is up. Five ways to move: on-screen arrows, ArrowLeft /
+     ArrowRight, Home / End, a horizontal swipe, and Escape to leave.
+
+     The lens treatment is two layers of the SAME bitmap plus a third blurred copy. The <img> is
+     reduced to its cyan channels by #lb-ch-cyan and a red-only copy (#lb-ch-r) is screen-blended
+     over it at scale(1.004). Screen-blending channel-isolated copies is exact addition, so at
+     scale(1) the two recombine to the original pixels; scaling the red layer up displaces it by a
+     distance that grows with radius, which is how transverse chromatic aberration behaves in a
+     real lens. Opening and every step sweep that scale down from 1.06 while the stage pulls out
+     of blur(16px), so a poster visibly comes into focus. .has-lens is applied only when both
+     filter defs resolve, so the fallback is a plain poster, never a red-washed one. */
   function initPosterLightbox(onClose) {
     const box = document.getElementById('poster-lightbox');
     const img = document.getElementById('poster-lightbox-img');
     const title = document.getElementById('poster-lightbox-title');
     const project = document.getElementById('poster-lightbox-project');
+    const count = document.getElementById('poster-lightbox-count');
+    const dots = document.getElementById('poster-lightbox-dots');
+    const stage = document.getElementById('poster-lightbox-stage');
     const closeBtn = document.getElementById('poster-lightbox-close');
+    const prevBtn = document.getElementById('poster-lightbox-prev');
+    const nextBtn = document.getElementById('poster-lightbox-next');
     const backdrop = box ? box.querySelector('.lightbox__backdrop') : null;
     const panel = box ? box.querySelector('.lightbox__panel') : null;
 
@@ -755,49 +786,140 @@
     }
 
     const cards = Array.from(document.querySelectorAll('#works .deck-card'));
+    const total = cards.length;
+    // With one poster there is nothing to cycle: the arrows would be decoration, so they leave
+    // the tab order and the layout instead of sitting there disabled.
+    const carousel = total > 1;
     let lastFocusedBeforeLightbox = null;
+    let index = -1;
+
+    if (carousel && dots) {
+      const frag = document.createDocumentFragment();
+      cards.forEach(() => frag.appendChild(document.createElement('i')));
+      dots.appendChild(frag);
+    }
+    const ticks = dots ? Array.from(dots.children) : [];
+
+    if (['lb-ch-r', 'lb-ch-cyan'].every((id) => document.getElementById(id))) {
+      box.classList.add('has-lens');
+    }
+    if (!carousel) {
+      if (prevBtn) prevBtn.hidden = true;
+      if (nextBtn) nextBtn.hidden = true;
+    }
+    // Focus is only ever a rotation over these three; the dialog itself is reachable as the
+    // entry point but is not part of the ring, so Tab never escapes onto the page behind.
+    const focusables = [prevBtn, nextBtn, closeBtn].filter((b) => b && !b.hidden);
 
     const isOpen = () => !box.hidden;
 
-    const open = (idx, triggerEl) => {
-      const card = cards[idx];
-      if (!card || isOpen()) return;
-      const poster = card.querySelector('.deck-card__poster');
-      // One source of truth for the naming: split the button's own aria-label,
-      // "Photography — Mr and Ms CCS Week, Gryffindor".
-      const parts = (card.getAttribute('aria-label') || '').split(' \u2014 ');
-      img.src = poster ? poster.currentSrc || poster.src : '';
-      if (poster) {
-        // Carry the intrinsic size the strip already declares, so the panel has its final
-        // aspect before the decode lands and nothing reflows under the entrance animation.
-        img.width = poster.width;
-        img.height = poster.height;
+    /* Read per render rather than cached at init: the strip's own currentSrc is only meaningful
+       once it has loaded, and the deck owns the markup. aria-label split on the em dash stays the
+       single source of truth for the caption, exactly as the strips name themselves. */
+    const readSlide = (i) => {
+      const card = cards[i];
+      const poster = card ? card.querySelector('.deck-card__poster') : null;
+      const alt = card ? card.getAttribute('aria-label') || 'Project poster' : 'Project poster';
+      const parts = alt.split(' \u2014 ');
+      return {
+        // The strips' own URLs: the whole slideshow costs 0 added bytes and every frame is
+        // already decoded by the browser, since it is the same image the deck is showing.
+        src: poster ? poster.currentSrc || poster.src : '',
+        w: poster ? poster.width : 0,
+        h: poster ? poster.height : 0,
+        alt,
+        discipline: parts[0] || '',
+        project: parts.slice(1).join(' \u2014 ') || ''
+      };
+    };
+
+    const paintLayer = (sel, url) => {
+      const el = stage ? stage.querySelector(sel) : null;
+      if (el) el.style.setProperty('--ca-src', url ? `url("${url}")` : 'none');
+    };
+
+    // Restart a CSS animation: drop the class, force a reflow, re-add it. Without the reflow the
+    // class is already present from the previous step and nothing replays.
+    const refocus = () => {
+      box.classList.remove('is-focusing');
+      void box.offsetWidth;
+      box.classList.add('is-focusing');
+    };
+
+    const warmNeighbours = (i) => {
+      if (!carousel) return;
+      // Preload the two neighbours so the next press lands instantly. Same URLs as the strips,
+      // so this is a decode hint, not a byte of network.
+      [(i + 1) % total, (i - 1 + total) % total].forEach((k) => {
+        const im = new Image();
+        im.src = readSlide(k).src;
+      });
+    };
+
+    const render = (i, dir) => {
+      const slide = readSlide(i);
+      img.src = slide.src;
+      // Here the image IS the content, so it needs real alt text. Inside a strip the same file is
+      // alt="" because the button is already labelled.
+      img.alt = slide.alt;
+      if (slide.w && slide.h) {
+        // Carry the intrinsic size the strip declares, so the panel holds its final aspect before
+        // the decode lands and nothing reflows underneath the focus animation.
+        img.width = slide.w;
+        img.height = slide.h;
       }
-      // Here the image IS the content, so it needs real alt text. Inside a strip the same
-      // file is alt="" because the button is already labelled.
-      img.alt = card.getAttribute('aria-label') || 'Project poster';
-      if (title) title.textContent = parts[0] || '';
-      if (project) project.textContent = parts.slice(1).join(' \u2014 ') || '';
+      paintLayer('.lightbox__ca', slide.src);
+      paintLayer('.lightbox__defocus', slide.src);
+      if (title) title.textContent = slide.discipline;
+      if (project) project.textContent = slide.project;
+      // A live counter, so arrow-key and swipe steps are announced the same as a click's.
+      if (count) count.textContent = carousel ? `${i + 1} of ${total}` : '';
+      ticks.forEach((t, k) => t.classList.toggle('is-on', k === i));
+      if (dir < 0) box.classList.add('is-back');
+      else box.classList.remove('is-back');
+      if (!prefersReducedMotion()) refocus();
+      warmNeighbours(i);
+    };
+
+    const go = (i, dir) => {
+      if (!isOpen() || total === 0) return;
+      // Deliberately wrapped, not clamped: five items with a counter that always says where you
+      // are, so a dead end at the last poster would be the worse of the two conventions.
+      index = ((i % total) + total) % total;
+      render(index, dir);
+    };
+
+    const step = (d) => go(index + d, d);
+
+    const open = (idx, triggerEl) => {
+      if (idx < 0 || idx >= total) return;
       lastFocusedBeforeLightbox = triggerEl || document.activeElement;
+      if (isOpen()) {
+        go(idx, 1);
+        return;
+      }
+      index = idx;
       box.hidden = false;
       box.setAttribute('aria-hidden', 'false');
       document.body.classList.add('modal-open');
+      render(index, 1);
       if (!prefersReducedMotion() && window.gsap && backdrop && panel) {
         window.gsap.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' });
         window.gsap.fromTo(
           panel,
-          { opacity: 0, scale: 0.96 },
-          { opacity: 1, scale: 1, duration: 0.3, ease: 'power3.out' }
+          { opacity: 0, scale: 0.975 },
+          { opacity: 1, scale: 1, duration: 0.34, ease: 'power3.out' }
         );
       }
-      // Focus the dialog itself, not the button: the container is aria-labelledby, so the
-      // poster's name is announced on open.
+      // Focus the dialog itself, not a button: the container is aria-labelledby, so the poster's
+      // name is announced on open, and the first Tab then lands on Previous.
       window.setTimeout(() => box.focus(), 40);
     };
 
     const close = () => {
       if (!isOpen()) return;
       box.hidden = true;
+      box.classList.remove('is-focusing', 'is-back');
       box.setAttribute('aria-hidden', 'true');
       document.body.classList.remove('modal-open');
       if (
@@ -807,21 +929,73 @@
         lastFocusedBeforeLightbox.focus();
       }
       lastFocusedBeforeLightbox = null;
+      index = -1;
       if (typeof onClose === 'function') onClose();
     };
 
     closeBtn.addEventListener('click', close);
+    // Tap-outside closes; the backdrop is a sibling under the panel, so a press on the poster or
+    // a control never reaches it.
     if (backdrop) backdrop.addEventListener('click', close);
-    // The dialog holds exactly one control, so Tab wraps to it instead of escaping behind
-    // the backdrop.
+    if (prevBtn) prevBtn.addEventListener('click', () => step(-1));
+    if (nextBtn) nextBtn.addEventListener('click', () => step(1));
+
+    if (stage) {
+      // Swipe on a distance OR a velocity threshold, so a slow drag and a quick flick both count
+      // and a plain tap (dx ~ 0) does not fire a step.
+      let sx = 0;
+      let st = 0;
+      let tracking = false;
+      stage.addEventListener('pointerdown', (e) => {
+        tracking = true;
+        sx = e.clientX;
+        st = e.timeStamp;
+      });
+      stage.addEventListener('pointerup', (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const dx = e.clientX - sx;
+        const dt = Math.max(e.timeStamp - st, 1);
+        if (Math.abs(dx) >= 44 || (Math.abs(dx) >= 18 && Math.abs(dx) / dt >= 0.5)) {
+          step(dx < 0 ? 1 : -1);
+        }
+      });
+      stage.addEventListener('pointercancel', () => {
+        tracking = false;
+      });
+    }
+
     box.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
-        closeBtn.focus();
+        const at = focusables.indexOf(document.activeElement);
+        const to = e.shiftKey
+          ? at <= 0
+            ? focusables.length - 1
+            : at - 1
+          : at === focusables.length - 1
+            ? 0
+            : at + 1;
+        focusables[to].focus();
+        return;
+      }
+      if (!carousel) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        step(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        step(-1);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        go(0, 1);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        go(total - 1, -1);
       }
     });
 
-    return { open, close, isOpen };
+    return { open, close, isOpen, index: () => index };
   }
 
   function initContactModal(onClose) {

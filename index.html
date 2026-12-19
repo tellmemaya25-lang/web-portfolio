@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=41" />
+  <link rel="stylesheet" href="./css/styles.css?v=42" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -262,26 +262,66 @@
   </section>
   </main>
 
-  <!-- Full-poster lightbox, opened by a second activation of a deck strip. Shows the SAME
-       file the strip already loaded, uncropped: the strips are 760x1140 posters seen through
-       a 0.53-aspect window (79.2% of their width on a 16:9 desktop), and this is the only
+  <!-- Full-poster lightbox, opened by ONE activation of a deck strip. Shows the SAME file the
+       strip already loaded, uncropped: the strips are 760x1140 posters seen through a
+       0.53-aspect window (79.2% of their width on a 16:9 desktop), and this is the only
        place the missing 20.8% exists. Body level, like the contact dialog, so a position:fixed
        element is neither under .card-deck's overflow clip nor bubbling Escape into the deck's
        own keydown handler. -->
+  <!-- Full-poster CAROUSEL. One click on any strip opens it on that strip; the deck stays
+       pinned underneath while the dialog is up, so the strip you chose is still the expanded
+       one behind you. Stepping is available four ways (on-screen arrows, arrow keys, Home/End,
+       and a horizontal swipe), and the five sources are the deck's own already-decoded files,
+       so the whole slideshow costs 0 added bytes. -->
   <div class="lightbox" id="poster-lightbox" role="dialog" aria-modal="true"
        aria-labelledby="poster-lightbox-title" aria-hidden="true" tabindex="-1" hidden>
     <div class="lightbox__backdrop" data-close-lightbox></div>
     <figure class="lightbox__panel">
-      <img class="lightbox__img" id="poster-lightbox-img" src="" alt="" decoding="async" />
+      <!-- Three layers of ONE bitmap: cyan channels, an enlarged red copy screen-blended on
+           top (the chromatic aberration), and a blurred radially-masked copy on that (the
+           defocused corners). See the #lb-ch-* filters below the dialog. -->
+      <div class="lightbox__stage" id="poster-lightbox-stage">
+        <img class="lightbox__img" id="poster-lightbox-img" src="" alt="" width="760" height="1140" decoding="async" />
+        <span class="lightbox__ca" aria-hidden="true"></span>
+        <span class="lightbox__defocus" aria-hidden="true"></span>
+      </div>
       <figcaption class="lightbox__caption">
         <span class="lightbox__discipline" id="poster-lightbox-title"></span>
         <span class="lightbox__project" id="poster-lightbox-project"></span>
       </figcaption>
+      <div class="lightbox__bar">
+        <button type="button" class="lightbox__nav lightbox__nav--prev" id="poster-lightbox-prev" aria-label="Previous poster">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        </button>
+        <div class="lightbox__progress">
+          <p class="lightbox__count" id="poster-lightbox-count" role="status" aria-live="polite"></p>
+          <span class="lightbox__dots" id="poster-lightbox-dots" aria-hidden="true"></span>
+        </div>
+        <button type="button" class="lightbox__nav lightbox__nav--next" id="poster-lightbox-next" aria-label="Next poster">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        </button>
+      </div>
       <button type="button" class="lightbox__close" id="poster-lightbox-close" aria-label="Close full poster">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
       </button>
     </figure>
   </div>
+
+  <!-- Channel isolators for the lens effect. color-interpolation-filters="sRGB" is required:
+       the SVG default is linearRGB, which would round-trip the pixels through gamma space and
+       break the exactness of the recombination. Kept OUTSIDE the dialog because #poster-lightbox
+       carries the hidden attribute, and referenced by both themes' images. -->
+  <svg class="lightbox__filters" aria-hidden="true" focusable="false" width="0" height="0">
+    <defs>
+      <filter id="lb-ch-r" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/>
+      </filter>
+      <filter id="lb-ch-cyan" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+      </filter>
+    </defs>
+  </svg>
+
 
   <!-- Minimalist Contact dialog (hidden on initial load) -->
   <div
@@ -382,6 +422,6 @@
 
   <!-- GSAP 3.12.5 bundled locally with CDN fallback handled in main.js -->
   <script src="./js/vendor/gsap.min.js" defer></script>
-  <script src="./js/main.js?v=16" defer></script>
+  <script src="./js/main.js?v=17" defer></script>
 </body>
 </html>
