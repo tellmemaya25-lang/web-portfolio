@@ -692,10 +692,9 @@ html:active-view-transition *::after {
 .deck-card {
   position: absolute;
   bottom: 0;
-  /* Strips abut at rest: width == pitch (18%), so no background shows between
-     two neighbouring keylines. 10 + 4*18 + 18 = 100% keeps the deck flush to
-     the viewport edge. */
-  width: 18%;
+  /* 88 Figma of a 564.6 deck = 15.59% at rest; layoutDeck() drives the
+     12.51% collapsed / 53.84% expanded widths once the deck is in play. */
+  width: 15.59%;
   background-color: var(--card-bg);
   /* Dashed keyline, BLACK at rest — the deck is entirely monochrome until
      hover, the dashes included. Figma specifies strokeWeight 5 with dash
@@ -708,11 +707,12 @@ html:active-view-transition *::after {
   padding: 0;
   transform-origin: center bottom;
   will-change: transform;
-  /* Geometry transitions live here, not in JS, so the expand cannot be lost if
-     the vendor bundle fails. cubic-bezier(0.33,1,0.68,1) is the same ease the
-     theme reveal uses. */
+  /* Geometry transitions live here, not in JS, so the expand/squeeze cannot be
+     lost if the vendor bundle fails. cubic-bezier(0.33,1,0.68,1) is the same
+     ease the theme reveal uses. */
   transition: background-color 0.28s ease, border-color 0.4s ease, box-shadow 0.3s ease,
-    left 0.5s cubic-bezier(0.33, 1, 0.68, 1), width 0.5s cubic-bezier(0.33, 1, 0.68, 1);
+    left 0.5s cubic-bezier(0.33, 1, 0.68, 1), width 0.5s cubic-bezier(0.33, 1, 0.68, 1),
+    height 0.5s cubic-bezier(0.33, 1, 0.68, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -727,47 +727,76 @@ html:active-view-transition *::after {
   box-shadow: var(--card-shadow-active);
 }
 
-/* REST geometry, measured off the supplied artboards (2048px screenshots of a
-   1024px frame, so divide by 2 for Figma units) and then widened so the strips
-   touch: the artboard's 104 Figma pitch against an 88 Figma strip leaves 16px of
-   bare background between neighbouring keylines, which reads as broken layout.
-   Width now equals the pitch — 18% of the 564.6px deck footprint — and
-   10 + 4*18 + 18 = 100%, so the deck stays flush to the viewport edge and the
-   first strip still starts where the artboard puts it.
+/* Ascending staircase for 5 slots. Outer footprint is unchanged from the 6-card
+   layout — first card still at left:0, last still ends at 100% — only the
+   intermediate steps widen, so the deck does not shift when a card is dropped. */
+/* REST geometry, measured off the supplied artboards (2048px wide on a 1024px
+   frame, so divide by 2 for Figma units). Left borders land at x 1030 / 1283 /
+   1536 / 1789 / 2042 → a 208px pitch = 104 Figma, strip width 88 Figma, so
+   adjacent strips overlap by 16. Against the 564.6px deck footprint that is a
+   18.42% pitch and 15.59% width, starting at 9.56%. Heights keep the ascending
+   staircase (bottom-anchored), which puts strip 1's top ~9% below the fold,
+   matching the artboard.
 
-   Heights keep the ascending, bottom-anchored staircase: strip 1's top lands
-   ~9% below the fold as in the artboard, and the hovered state must not touch
-   them, because growing a bottom-anchored box is what looked like a lift. */
-.deck-card--1 { left: 10.00%; height: 90.68%; z-index: 1; }
-.deck-card--2 { left: 28.00%; height: 93.01%; z-index: 2; }
-.deck-card--3 { left: 46.00%; height: 95.34%; z-index: 3; }
-.deck-card--4 { left: 64.00%; height: 97.67%; z-index: 4; }
-.deck-card--5 { left: 82.00%; height: 100%;   z-index: 5; }
+   These are the REST values only. The hovered layout — one strip expanding to
+   53.84% at the deck origin while the other four squeeze to a 11.51% pitch at
+   full height — is driven by layoutDeck() in main.js, because which slot each
+   card lands in depends on which card is hovered. */
+.deck-card--1 { left: 9.56%; height: 90.68%; z-index: 1; }
+.deck-card--2 { left: 27.98%; height: 93.01%; z-index: 2; }
+.deck-card--3 { left: 46.40%; height: 95.34%; z-index: 3; }
+.deck-card--4 { left: 64.82%; height: 97.67%; z-index: 4; }
+.deck-card--5 { left: 83.24%; height: 100%;   z-index: 5; }
 
-/* --- Hovered state: expand LEFT, nothing else moves ----------------------
-   The hovered strip grows leftward to the deck's origin (Figma x 461 of 1024 =
-   left 0) and keeps its own right edge, so it never shrinks and never swaps
-   slots with a neighbour. The other four strips stay exactly where they are.
-   Widths below are each card's resting right edge, floored at the artboard's
-   53.84% (304/564.6) so the leftmost strips still get a real expansion.
+/* --- Hovered state: the strip expands LEFT into the deck's left frame ------
+   Figma: x 461 -> 765 of 1024, i.e. left 0% of the container at 53.84% wide.
+   Whichever strip is hovered takes that frame, so hovering PHOTOGRAPHY slides
+   it left to where POSTER DESIGN sits, and the strips it displaces re-form at
+   the artboard's 11.51% pitch on the right, keeping their order. All five drop
+   the vertical stagger and align to the deck's full height.
 
-   Height is deliberately untouched: the resting bottoms are already flush and
-   the tops already sit at the viewport edge, so there is nothing to grow into —
-   animating it was what made the card appear to translate upward. */
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--1,
-.deck-card--1.is-active { left: 0; width: 53.84%; }
+   Written per index because CSS cannot express "the n-th slot after removing
+   the hovered card". Geometry lives here rather than in JS so the interaction
+   survives a GSAP hiccup; main.js only drives stacking and the ripple. */
+.card-deck:has(.deck-card:hover) .deck-card,
+.card-deck:has(.deck-card.is-selected) .deck-card {
+  height: 100%;
+}
 
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--2,
-.deck-card--2.is-active { left: 0; width: 53.84%; }
+/* hovered: POSTER DESIGN */
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--3,
-.deck-card--3.is-active { left: 0; width: 64%; }
+/* hovered: VIDEO EDITING */
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--4,
-.deck-card--4.is-active { left: 0; width: 82%; }
+/* hovered: PHOTOGRAPHY */
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--5,
-.deck-card--5.is-active { left: 0; width: 100%; }
+/* hovered: MOBILE DEV */
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
+
+/* hovered: WEB DESIGN */
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 0; width: 53.84%; }
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 75.98%; width: 12.51%; }
+.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 87.50%; width: 12.51%; }
 
 /* Poster artwork fills the card. The design's strips are cropped frames of
    much taller posters, so cover + top-anchor keeps the title block and faces
@@ -791,8 +820,8 @@ html:active-view-transition *::after {
    transition, and the two artboards disagree about the keyline colour, so:
    the EXPANDED strip keeps the dark dashes and gains full colour; the four
    COLLAPSED strips gain the accent dashes and a maroon veil over the artwork.
-   Geometry is in the :has() block above; layoutDeck() in main.js sets stacking
-   only, so the two never fight over `left`. */
+   Geometry (expand + squeeze + full-height align) is animated by layoutDeck()
+   in main.js — CSS owns only the paint, so the two never fight over `left`. */
 .deck-card:hover,
 .deck-card:focus-visible,
 .deck-card.is-selected {
