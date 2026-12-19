@@ -692,12 +692,11 @@ html:active-view-transition *::after {
 .deck-card {
   position: absolute;
   bottom: 0;
-  /* Width == the 18.42% pitch, so neighbouring keylines abut and no background
-     shows between strips. The last strip consequently ends at 9.56 + 4*18.42 +
-     18.42 = 101.66%, bleeding 1.66% past the deck's right edge — the artboard
-     does the same (Figma strip 5 ends at x 1025.6 on a 1024 canvas).
+  /* Five equal tiles: 20% wide on a 20% pitch starting at the deck's own left
+     edge, so 5 * 20 = 100% exactly — no daylight between neighbours, no leading
+     inset before the first strip, nothing bleeding past the right edge.
      Hovered geometry is separate: 53.84% expanded, 12.51% collapsed. */
-  width: 18.42%;
+  width: 20%;
   background-color: var(--card-bg);
   /* Dashed keyline, BLACK at rest — the deck is entirely monochrome until
      hover, the dashes included. Figma specifies strokeWeight 5 with dash
@@ -730,26 +729,24 @@ html:active-view-transition *::after {
   box-shadow: var(--card-shadow-active);
 }
 
-/* Ascending staircase for 5 slots. Outer footprint is unchanged from the 6-card
-   layout — first card still at left:0, last still ends at 100% — only the
-   intermediate steps widen, so the deck does not shift when a card is dropped. */
-/* REST geometry, measured off the supplied artboards (2048px wide on a 1024px
-   frame, so divide by 2 for Figma units). Left borders land at x 1030 / 1283 /
-   1536 / 1789 / 2042 → a 208px pitch = 104 Figma, strip width 88 Figma, so
-   adjacent strips overlap by 16. Against the 564.6px deck footprint that is a
-   18.42% pitch and 15.59% width, starting at 9.56%. Heights keep the ascending
-   staircase (bottom-anchored), which puts strip 1's top ~9% below the fold,
-   matching the artboard.
+/* REST geometry. Five equal tiles at 0/20/40/60/80, each 20% wide, so they tile
+   the deck edge to edge with no daylight between keylines, no leading inset and
+   no bleed past the right edge — chosen over the artboard's own spacing, which
+   measured a 104 Figma pitch against an 88 Figma strip and so left ~16px of
+   bare background between every pair of strips.
 
-   These are the REST values only. The hovered layout — one strip expanding to
-   53.84% at the deck origin while the other four squeeze to a 11.51% pitch at
-   full height — is driven by layoutDeck() in main.js, because which slot each
-   card lands in depends on which card is hovered. */
-.deck-card--1 { left: 9.56%; height: 90.68%; z-index: 1; }
-.deck-card--2 { left: 27.98%; height: 93.01%; z-index: 2; }
-.deck-card--3 { left: 46.40%; height: 95.34%; z-index: 3; }
-.deck-card--4 { left: 64.82%; height: 97.67%; z-index: 4; }
-.deck-card--5 { left: 83.24%; height: 100%;   z-index: 5; }
+   Heights keep the ascending, bottom-anchored staircase, which puts strip 1's
+   top ~9% below the fold as in the artboard.
+
+   The hovered layout is NOT in here: it lives in the :has() rules below, because
+   which slot each card lands in depends on which card is hovered. (main.js only
+   sets stacking and runs the ripple — no inline left/width, so nothing here can
+   be silently overridden.) */
+.deck-card--1 { left: 0%;    height: 90.68%; z-index: 1; }
+.deck-card--2 { left: 20%;   height: 93.01%; z-index: 2; }
+.deck-card--3 { left: 40%;   height: 95.34%; z-index: 3; }
+.deck-card--4 { left: 60%;   height: 97.67%; z-index: 4; }
+.deck-card--5 { left: 80%;   height: 100%;   z-index: 5; }
 
 /* --- Hovered state: the strip expands LEFT into the deck's left frame ------
    Figma: x 461 -> 765 of 1024, i.e. left 0% of the container at 53.84% wide.
