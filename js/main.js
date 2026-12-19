@@ -458,22 +458,6 @@
 
     applyTheme(readStoredTheme() === 'dark' ? 'dark' : 'light');
 
-    // TEMP DIAGNOSTIC — delete once the reveal is confirmed. A false first flag
-    // or a true second flag both send the toggle down the instant-swap path.
-    let vtSelectorOk = false;
-    try {
-      vtSelectorOk = CSS.supports('selector(:active-view-transition)');
-    } catch (err) {
-      vtSelectorOk = 'unknown';
-    }
-    console.debug(
-      '[theme] startViewTransition:',
-      typeof document.startViewTransition === 'function',
-      '| prefers-reduced-motion:',
-      prefersReducedMotion(),
-      '| :active-view-transition:',
-      vtSelectorOk
-    );
 
     toggle.addEventListener('click', () => {
       const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
