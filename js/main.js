@@ -263,55 +263,33 @@
   function initCardDeck() {
     const deck = document.getElementById('works');
     const cards = deck ? Array.from(deck.querySelectorAll('.deck-card')) : [];
-    // !window.gsap guards the whole module: captureRest() now runs during init,
-    // so a missing vendor bundle must degrade to the static CSS deck instead of
-    // throwing and taking the rest of the page's setup down with it.
+    // !window.gsap: only the stacking and the ripple need the vendor bundle.
+    // Without it the deck still expands, because the geometry is pure CSS.
     if (!deck || cards.length === 0 || !window.gsap) {
       return { reset: () => {}, ripple: () => {} };
     }
 
     const getRestZ = (idx) => idx + 1;
 
-    /* Two layouts, both fractions of the deck box, measured off the supplied
-       artboards (2048px on a 1024px frame → divide by 2 for Figma units).
+    /* Geometry now lives in CSS. styles.css pairs every .deck-card--N with a
+       :has(.deck-card--N:is(:hover, :focus-visible, .is-selected)) rule set
+       that slides the hovered strip LEFT into the deck's frame — left 0, width
+       53.84%, Figma x 461→765 of 1024 — re-forms the other four at the artboard
+       pitch of 11.51% (70.64 wide), and drops the vertical stagger so all five
+       align to the deck's full height. Leaving hover returns them to the
+       staggered cascade.
 
-       EXPANDED: the hovered strip lands in the deck's left frame — Figma x 461
-       to 765, i.e. left 0% and 304/564.6 = 53.84% of the deck's width. Every
-       card expands into this one slot, so no strip can ever grow off-screen.
-       COLLAPSED: the other four take the artboard's 65px pitch — 11.51% of the
-       deck — starting just under the expanded card's right edge, each 70.64
-       wide = 12.51%. All five go to the deck's FULL height, which drops the
-       resting vertical stagger: the strips "align on full height" on hover and
-       fall back to the stagger on leave, as specified. */
-    const EXPANDED = { left: 0, width: 53.84 };
-    const COLLAPSED_SLOTS = [52.96, 64.47, 75.98, 87.50];
-    const COLLAPSED_WIDTH = 12.51;
+       Two reasons for the move: a rule in a stylesheet cannot silently fail the
+       way an inline GSAP tween can, and percentage geometry survives the
+       1080/860/460 breakpoints without any resize bookkeeping.
 
-    // Resting boxes in px, read from the stylesheet so the responsive
-    // breakpoints (which retarget width/left/height) need no JS counterpart.
-    let restBoxes = [];
-
-    const captureRest = () => {
-      const stash = cards.map((card) => card.getAttribute('style') || '');
-      window.gsap.set(cards, { clearProps: 'all' });
-      const box = deck.getBoundingClientRect();
-      restBoxes = cards.map((card) => {
-        const b = card.getBoundingClientRect();
-        return { left: b.left - box.left, width: b.width, height: b.height };
-      });
-      cards.forEach((card, i) => card.setAttribute('style', stash[i]));
-    };
-
+       What JS still owns, because CSS cannot count "the n-th card after
+       removing the hovered one" for stacking: the z-order below. */
     const layoutDeck = (activeIdx, isLocked) => {
       const reduced = prefersReducedMotion();
       const duration = reduced ? 0.01 : 0.45;
-      const box = deck.getBoundingClientRect();
-      const dw = box.width || 700;
-      const dh = box.height || 700;
-      if (!restBoxes.length) captureRest();
 
-      // Collapsed slots follow DOM order with the hovered card removed, so the
-      // strips keep their sequence whichever one is pulled out.
+      // Collapsed strips keep their sequence whichever one is pulled out.
       const others = cards.map((_, i) => i).filter((i) => i !== activeIdx);
       deck.classList.toggle('is-playing', activeIdx !== -1);
 
@@ -320,35 +298,16 @@
         card.classList.toggle('is-selected', isSelected);
         card.setAttribute('aria-pressed', String(isSelected));
 
-        let left, width, height, zIndex;
-
-        if (activeIdx === -1) {
-          const r = restBoxes[idx];
-          left = r.left;
-          width = r.width;
-          height = r.height;
-          zIndex = getRestZ(idx);
-        } else if (idx === activeIdx) {
-          left = (EXPANDED.left / 100) * dw;
-          width = (EXPANDED.width / 100) * dw;
-          height = dh;
-          zIndex = 20;
-        } else {
-          const order = others.indexOf(idx);
-          const slot = COLLAPSED_SLOTS[order];
-          left = ((slot === undefined ? 87.5 : slot) / 100) * dw;
-          width = (COLLAPSED_WIDTH / 100) * dw;
-          height = dh;
-          // Stacked in DOM order, always under the expanded card's z 20.
-          zIndex = 10 + order;
-        }
+        // The expanded card must clear neighbours with a higher static z-index;
+        // styles.css also raises it to 20 !important for the no-JS case.
+        const zIndex =
+          activeIdx === -1 ? getRestZ(idx) : idx === activeIdx ? 20 : 10 + others.indexOf(idx);
 
         window.gsap.to(card, {
-          left,
-          width,
-          height,
           zIndex,
           x: 0,
+          // A hair of lift when locked, so a click reads as pinned rather than
+          // indistinguishable from a hover.
           y: isLocked && idx === activeIdx ? -6 : 0,
           scale: 1,
           duration,
@@ -382,14 +341,11 @@
       cards.forEach((card, idx) => {
         card.classList.remove('is-selected');
         card.setAttribute('aria-pressed', 'false');
-        const r = restBoxes[idx];
         window.gsap.set(card, {
           zIndex: getRestZ(idx),
           x: 0,
+          y: 0,
           scale: 1,
-          left: r.left,
-          width: r.width,
-          height: r.height,
         });
       });
       deck.classList.remove('is-playing');
@@ -451,19 +407,10 @@
     });
 
     window.addEventListener('resize', () => {
-      // Rest geometry is read in px, so it has to be re-measured whenever the
-      // stylesheet changes it (breakpoints retarget left/width/height).
-      captureRest();
+      // Geometry is percentage-based in CSS, so nothing needs re-measuring on
+      // resize — only the stacking, which JS owns.
       syncDeck();
     });
-
-    // Record the stylesheet's resting boxes before anything can hover.
-    captureRest();
-    if ('requestIdleCallback' in window) {
-      window.requestIdleCallback(captureRest, { timeout: 1500 });
-    } else {
-      window.setTimeout(captureRest, 400);
-    }
 
     return { reset, ripple };
   }
