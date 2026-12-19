@@ -725,8 +725,7 @@ html:active-view-transition *::after {
   -webkit-tap-highlight-color: transparent;
 }
 
-.deck-card:hover,
-.deck-card:focus-visible {
+.deck-card.is-active {
   background-color: var(--card-bg-hover);
   box-shadow: var(--card-shadow);
 }
@@ -745,65 +744,77 @@ html:active-view-transition *::after {
    Heights keep the ascending, bottom-anchored staircase, which puts strip 1's
    top ~9% below the fold as in the artboard.
 
-   The hovered layout is NOT in here: it lives in the :has() rules below, because
-   which slot each card lands in depends on which card is hovered. (main.js only
-   sets stacking and runs the ripple — no inline left/width, so nothing here can
-   be silently overridden.) */
+   The active layout is NOT in here: it lives in the [data-active] rules below,
+   because which slot each card lands in depends on which card is active. (main.js
+   sets that attribute from the pointer column and owns only the stacking and the
+   ripple — no inline left/width, so nothing here can be silently overridden.) */
 .deck-card--1 { left: 0%;    height: 90.68%; z-index: 1; }
 .deck-card--2 { left: 19.5%; height: 93.01%; z-index: 2; }
 .deck-card--3 { left: 39%;   height: 95.34%; z-index: 3; }
 .deck-card--4 { left: 58.5%; height: 97.67%; z-index: 4; }
 .deck-card--5 { left: 78%;   height: 100%;   z-index: 5; }
 
-/* --- Hovered state: the strip expands LEFT into the deck's left frame ------
+/* --- Active state: the strip expands LEFT into the deck's left frame --------
    Figma: x 461 -> 765 of 1024, i.e. left 0% of the container at 53.84% wide.
-   Whichever strip is hovered takes that frame, so hovering PHOTOGRAPHY slides
+   Whichever strip is active takes that frame, so activating PHOTOGRAPHY slides
    it left to where POSTER DESIGN sits, and the strips it displaces re-form at
    the artboard's 11.51% pitch on the right, keeping their order. All five drop
    the vertical stagger and align to the deck's full height.
 
    Written per index because CSS cannot express "the n-th slot after removing
-   the hovered card". Geometry lives here rather than in JS so the interaction
-   survives a GSAP hiccup; main.js only drives stacking and the ripple. */
-.card-deck:has(.deck-card:hover) .deck-card,
-.card-deck:has(.deck-card.is-selected) .deck-card {
+   the active card".
+
+   KEYED TO .card-deck[data-active], NOT :hover. That was the flicker: :hover is
+   hit-tested against the geometry this rule set is about to change. Strip N
+   expands to left 0 and vacates the column the cursor is in, so the browser
+   drops the :hover, the layout snaps back, the cursor is over the strip again,
+   and it re-triggers. Simulated over a 0.1% sweep of the deck: the hovered
+   strip lost 24% of its own hoverable area at index 3 and 100% at indices 4 and
+   5 — those two could never hold a hover at all, which is why only strip 1 ever
+   looked like it worked. main.js sets data-active from the pointer's position
+   measured against the STATIC rest columns above, a number the layout cannot
+   alter, so the trigger is decoupled from the output and the same artboard
+   geometry stops oscillating. As a side effect the deck no longer needs :has()
+   (Baseline Jul 2023) — but it does now need JS for expansion, since the
+   attribute is written by main.js. */
+.card-deck[data-active] .deck-card {
   height: 100%;
 }
 
-/* hovered: POSTER DESIGN */
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--1:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
+/* active: POSTER DESIGN */
+.card-deck[data-active="1"] .deck-card--1 { left: 0; width: 53.84%; }
+.card-deck[data-active="1"] .deck-card--2 { left: 52.96%; width: 12.51%; }
+.card-deck[data-active="1"] .deck-card--3 { left: 64.47%; width: 12.51%; }
+.card-deck[data-active="1"] .deck-card--4 { left: 75.98%; width: 12.51%; }
+.card-deck[data-active="1"] .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-/* hovered: VIDEO EDITING */
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--2:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
+/* active: VIDEO EDITING */
+.card-deck[data-active="2"] .deck-card--2 { left: 0; width: 53.84%; }
+.card-deck[data-active="2"] .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck[data-active="2"] .deck-card--3 { left: 64.47%; width: 12.51%; }
+.card-deck[data-active="2"] .deck-card--4 { left: 75.98%; width: 12.51%; }
+.card-deck[data-active="2"] .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-/* hovered: PHOTOGRAPHY */
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--3:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
+/* active: PHOTOGRAPHY */
+.card-deck[data-active="3"] .deck-card--3 { left: 0; width: 53.84%; }
+.card-deck[data-active="3"] .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck[data-active="3"] .deck-card--2 { left: 64.47%; width: 12.51%; }
+.card-deck[data-active="3"] .deck-card--4 { left: 75.98%; width: 12.51%; }
+.card-deck[data-active="3"] .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-/* hovered: MOBILE DEV */
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--4:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 87.50%; width: 12.51%; }
+/* active: MOBILE DEV */
+.card-deck[data-active="4"] .deck-card--4 { left: 0; width: 53.84%; }
+.card-deck[data-active="4"] .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck[data-active="4"] .deck-card--2 { left: 64.47%; width: 12.51%; }
+.card-deck[data-active="4"] .deck-card--3 { left: 75.98%; width: 12.51%; }
+.card-deck[data-active="4"] .deck-card--5 { left: 87.50%; width: 12.51%; }
 
-/* hovered: WEB DESIGN */
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--5 { left: 0; width: 53.84%; }
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--1 { left: 52.96%; width: 12.51%; }
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--2 { left: 64.47%; width: 12.51%; }
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--3 { left: 75.98%; width: 12.51%; }
-.card-deck:has(.deck-card--5:is(:hover, :focus-visible, .is-selected)) .deck-card--4 { left: 87.50%; width: 12.51%; }
+/* active: WEB DESIGN */
+.card-deck[data-active="5"] .deck-card--5 { left: 0; width: 53.84%; }
+.card-deck[data-active="5"] .deck-card--1 { left: 52.96%; width: 12.51%; }
+.card-deck[data-active="5"] .deck-card--2 { left: 64.47%; width: 12.51%; }
+.card-deck[data-active="5"] .deck-card--3 { left: 75.98%; width: 12.51%; }
+.card-deck[data-active="5"] .deck-card--4 { left: 87.50%; width: 12.51%; }
 
 /* Poster artwork fills the card. The design's strips are cropped frames of
    much taller posters, so cover + top-anchor keeps the title block and faces
@@ -823,22 +834,19 @@ html:active-view-transition *::after {
   transition: filter 0.35s ease;
 }
 
-/* --- Hover: B&W → colour. The "HOVER ME" callout points at exactly this
-   transition, and the two artboards disagree about the keyline colour, so:
-   the EXPANDED strip keeps the dark dashes and gains full colour; the four
-   COLLAPSED strips gain the accent dashes and a maroon veil over the artwork.
-   Geometry is the :has() table above; layoutDeck() in main.js only sets
-   stacking, so the two cannot fight over `left`. */
-.deck-card:hover,
-.deck-card:focus-visible,
+/* --- Active: B&W → colour. The two artboards disagree about the keyline
+   colour, so: the EXPANDED strip keeps the dark dashes and gains full colour;
+   the four COLLAPSED strips gain the accent dashes and a maroon veil over the
+   artwork. Geometry is the [data-active] table above; layoutDeck() in main.js
+   only sets stacking, so the two cannot fight over `left`. */
+.deck-card.is-active,
 .deck-card.is-selected {
   /* GSAP writes zIndex inline; only !important lifts an author rule over it,
      and the expanded card must sit above its higher-numbered neighbours. */
   z-index: 20 !important;
 }
 
-.deck-card:hover .deck-card__poster,
-.deck-card:focus-visible .deck-card__poster,
+.deck-card.is-active .deck-card__poster,
 .deck-card.is-selected .deck-card__poster {
   filter: none;
 }
@@ -856,13 +864,17 @@ html:active-view-transition *::after {
   pointer-events: none;
 }
 
-.card-deck:has(.deck-card:hover) .deck-card:not(:hover),
-.card-deck.is-playing .deck-card:not(:hover):not(:focus-visible):not(.is-selected) {
+/* The expanded strip keeps the dark dashes and the other four go accent. The
+   old rule said :not(:hover), which is the trigger the layout invalidates, and
+   its `.is-playing` fallback excluded :hover too — on a touch device, where
+   :hover never matches, that veiled the expanded card itself. .is-active is
+   written by the same code path as data-active, so the wash always agrees with
+   the geometry. */
+.card-deck[data-active] .deck-card:not(.is-active) {
   border-color: var(--accent);
 }
 
-.card-deck:has(.deck-card:hover) .deck-card:not(:hover)::before,
-.card-deck.is-playing .deck-card:not(:hover):not(:focus-visible):not(.is-selected)::before {
+.card-deck[data-active] .deck-card:not(.is-active)::before {
   opacity: 0.7;
 }
 
@@ -927,8 +939,7 @@ html:active-view-transition *::after {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
-.deck-card:hover .deck-card__label,
-.deck-card:focus-visible .deck-card__label,
+.deck-card.is-active .deck-card__label,
 .deck-card.is-selected .deck-card__label {
   opacity: 0.95;
 }

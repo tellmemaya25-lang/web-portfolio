@@ -263,28 +263,58 @@
   function initCardDeck() {
     const deck = document.getElementById('works');
     const cards = deck ? Array.from(deck.querySelectorAll('.deck-card')) : [];
-    // !window.gsap: only the stacking and the ripple need the vendor bundle.
-    // Without it the deck still expands, because the geometry is pure CSS.
-    if (!deck || cards.length === 0 || !window.gsap) {
+    if (!deck || cards.length === 0) {
       return { reset: () => {}, ripple: () => {} };
     }
+    // GSAP only drives the stacking tween and the ripple; the geometry is CSS
+    // keyed to the deck's data-active attribute. A failed vendor bundle now costs
+    // the ripple, not the whole interaction, so this does NOT bail on !window.gsap.
+    // layoutDeck() and ripple() each guard their own gsap calls instead.
 
     const getRestZ = (idx) => idx + 1;
 
-    /* Geometry now lives in CSS. styles.css pairs every .deck-card--N with a
-       :has(.deck-card--N:is(:hover, :focus-visible, .is-selected)) rule set
-       that slides the hovered strip LEFT into the deck's frame — left 0, width
-       53.84%, Figma x 461→765 of 1024 — re-forms the other four at the artboard
-       pitch of 11.51% (70.64 wide), and drops the vertical stagger so all five
-       align to the deck's full height. Leaving hover returns them to the
-       staggered cascade.
+    /* The right edge of each RESTING column, as a percentage of the deck's width.
+       Mirrors the .deck-card--1..5 left table in styles.css (0 / 19.5 / 39 /
+       58.5 / 78 at width 22%); the 1080 / 860 / 460 breakpoints resize the deck
+       container but never those percentages, so one array covers every viewport.
 
-       Two reasons for the move: a rule in a stylesheet cannot silently fail the
-       way an inline GSAP tween can, and percentage geometry survives the
-       1080/860/460 breakpoints without any resize bookkeeping.
+       This is the heart of the fix. Hit-testing the pointer against the REST
+       columns rather than against the DOM means the active index is a pure
+       function of the cursor position — it cannot be changed by the layout it
+       causes, so the expansion can no longer cancel itself out (:hover could,
+       and did: strips 4 and 5 lost 100% of their own hoverable area). */
+    const REST_EDGES = [19.5, 39, 58.5, 78];
+    const columnAt = (pct) => {
+      for (let i = 0; i < REST_EDGES.length; i++) {
+        if (pct < REST_EDGES[i]) return i;
+      }
+      return REST_EDGES.length;
+    };
 
-       What JS still owns, because CSS cannot count "the n-th card after
-       removing the hovered one" for stacking: the z-order below. */
+    // Cached because pointermove fires constantly and a getBoundingClientRect()
+    // per event forces layout on every move. Only `left` and `width` are read, and
+    // the deck never moves horizontally, so vertical scrolling cannot stale it.
+    let deckRect = null;
+    const measureDeck = () => {
+      deckRect = deck.getBoundingClientRect();
+    };
+
+    /* Geometry lives in CSS: styles.css pairs every .deck-card--N with a
+       .card-deck[data-active="N"] rule set that slides the active strip LEFT into
+       the deck's frame — left 0, width 53.84%, Figma x 461→765 of 1024 — re-forms
+       the other four at the artboard pitch of 11.51% (70.64 wide), and drops the
+       vertical stagger so all five align to the deck's full height. Deactivating
+       returns them to the staggered cascade.
+
+       Keeping geometry in the stylesheet still matters: a rule cannot silently
+       fail the way an inline GSAP tween can, and percentage geometry survives the
+       1080/860/460 breakpoints with no resize bookkeeping. What changed is the
+       SELECTOR — an attribute written here instead of :hover, so the trigger is
+       independent of the geometry (see REST_EDGES).
+
+       What JS still owns, because CSS cannot count "the n-th card after removing
+       the active one": the z-order below, plus is-active for the styling that must
+       agree with the geometry (dashes, maroon veil, colour vs B&W). */
     const layoutDeck = (activeIdx, isLocked) => {
       const reduced = prefersReducedMotion();
       const duration = reduced ? 0.01 : 0.45;
@@ -292,10 +322,17 @@
       // Collapsed strips keep their sequence whichever one is pulled out.
       const others = cards.map((_, i) => i).filter((i) => i !== activeIdx);
       deck.classList.toggle('is-playing', activeIdx !== -1);
+      if (activeIdx === -1) {
+        deck.removeAttribute('data-active');
+      } else {
+        // 1-based, so it reads like the .deck-card--N classes it selects.
+        deck.setAttribute('data-active', String(activeIdx + 1));
+      }
 
       cards.forEach((card, idx) => {
         const isSelected = idx === selectedCardIndex;
         card.classList.toggle('is-selected', isSelected);
+        card.classList.toggle('is-active', idx === activeIdx);
         card.setAttribute('aria-pressed', String(isSelected));
 
         // The expanded card must clear neighbours with a higher static z-index;
@@ -303,6 +340,7 @@
         const zIndex =
           activeIdx === -1 ? getRestZ(idx) : idx === activeIdx ? 20 : 10 + others.indexOf(idx);
 
+        if (!window.gsap) return; // class writes above are the real state
         window.gsap.to(card, {
           zIndex,
           x: 0,
@@ -328,6 +366,7 @@
     };
 
     const reset = () => {
+      deckRect = null;
       if (selectedCardIndex === -1 && hoveredCardIndex === -1) return;
       selectedCardIndex = -1;
       hoveredCardIndex = -1;
@@ -335,20 +374,13 @@
     };
 
     const ripple = () => {
-      if (prefersReducedMotion()) return;
+      // Was hand-clearing is-selected / is-playing and bypassing layoutDeck(), so
+      // the deck could end up resting with a stale data-active and orphaned
+      // is-active. One syncDeck() is now the single writer of deck state.
       selectedCardIndex = -1;
       hoveredCardIndex = -1;
-      cards.forEach((card, idx) => {
-        card.classList.remove('is-selected');
-        card.setAttribute('aria-pressed', 'false');
-        window.gsap.set(card, {
-          zIndex: getRestZ(idx),
-          x: 0,
-          y: 0,
-          scale: 1,
-        });
-      });
-      deck.classList.remove('is-playing');
+      syncDeck();
+      if (!window.gsap || prefersReducedMotion()) return;
       window.gsap.fromTo(
         cards,
         { y: 0 },
@@ -364,19 +396,32 @@
       );
     };
 
+    /* Pointer → column, on the DECK rather than per card.
+       Per-card mouseenter/mouseleave could not work here: the strips move out
+       from under the cursor, so a card's own mouseenter used to arrive after the
+       mouseleave it caused, and the leave guard (`if (hoveredCardIndex === idx)`)
+       could leave a strip expanded with nothing over it. The deck is a stable
+       ancestor of every column, so it cannot be vacated. */
+    deck.addEventListener('pointerenter', measureDeck);
+
+    deck.addEventListener('pointermove', (e) => {
+      if (!deckRect) measureDeck();
+      if (!deckRect || deckRect.width === 0) return;
+      const pct = ((e.clientX - deckRect.left) / deckRect.width) * 100;
+      if (pct < 0 || pct > 100) return;
+      const idx = columnAt(pct);
+      if (idx === hoveredCardIndex) return; // no DOM writes inside one column
+      hoveredCardIndex = idx;
+      syncDeck();
+    });
+
+    // Unconditional: with one listener there is no identity to re-check.
+    deck.addEventListener('pointerleave', () => {
+      hoveredCardIndex = -1;
+      syncDeck();
+    });
+
     cards.forEach((card, idx) => {
-      card.addEventListener('mouseenter', () => {
-        hoveredCardIndex = idx;
-        syncDeck();
-      });
-
-      card.addEventListener('mouseleave', () => {
-        if (hoveredCardIndex === idx) {
-          hoveredCardIndex = -1;
-          syncDeck();
-        }
-      });
-
       card.addEventListener('focus', () => {
         if (card.matches(':focus-visible')) {
           hoveredCardIndex = idx;
@@ -407,8 +452,10 @@
     });
 
     window.addEventListener('resize', () => {
-      // Geometry is percentage-based in CSS, so nothing needs re-measuring on
-      // resize — only the stacking, which JS owns.
+      // Card geometry is percentage-based in CSS, so nothing needs re-slotting on
+      // resize — but the column hit-test is measured in pixels, so the cached deck
+      // rect is dropped and the stacking (which JS owns) is refreshed.
+      deckRect = null;
       syncDeck();
     });
 
