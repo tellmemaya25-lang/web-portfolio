@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=18" />
+  <link rel="stylesheet" href="./css/styles.css?v=19" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -98,9 +98,10 @@
     </nav>
   </header>
 
+  <main id="top">
   <!-- Main hero stage -->
-  <main class="hero" id="top">
-    <section class="hero-content" id="about" aria-labelledby="hero-heading">
+  <div class="hero">
+    <section class="hero-content" aria-labelledby="hero-heading">
       <p class="hero-subtitle">Multimedia Creative and Developer</p>
 
       <div class="hero-title-group">
@@ -185,6 +186,63 @@
         <span class="deck-card__index" aria-hidden="true">06</span>
       </button>
     </section>
+  </div>
+
+  <!-- About Me — Light mode v2 -->
+  <section class="about" id="about" aria-labelledby="about-heading">
+    <span class="about__wordmark" aria-hidden="true">MUSIKA</span>
+
+    <div class="about__inner">
+      <figure class="about__portrait">
+        <!-- TODO: Figma holds this photo (node 129:384, 611x827) but its image
+             host is unreachable from this sandbox. Export it to
+             assets/portrait.jpg and this placeholder will disappear. -->
+        <img
+          src="./assets/portrait.jpg"
+          alt="Jeremiah Sabihon"
+          width="611"
+          height="827"
+          onerror="this.closest('.about__portrait').classList.add('is-missing')"
+        />
+        <figcaption class="about__portrait-fallback">Portrait slot</figcaption>
+      </figure>
+
+      <div class="about__copy">
+        <h2 class="about__label" id="about-heading">About me</h2>
+
+        <div class="about__bio">
+          <!-- TODO: the opening sentence was elided from the Figma response;
+               paste it in and delete this comment. -->
+          <p>
+            My creative journey started back in senior high school, driven by curiosity about how
+            compelling, relatable visual design works and why its visual language connects with
+            people.
+          </p>
+          <p>
+            Outside of client work and code, I love watching movies and anime &mdash; pulling
+            framing, pacing, typography, and mood from them as fuel for my own creative direction.
+          </p>
+        </div>
+      </div>
+
+      <div class="roles">
+        <p class="roles__title">Versatile</p>
+        <ul class="roles__list">
+          <li>Mobile development</li>
+          <li>Video editor</li>
+          <li>Motion graphics designer</li>
+          <li>Music producer</li>
+          <li>Web and visual storyteller</li>
+        </ul>
+        <span class="roles__scrollbar" aria-hidden="true"><span class="roles__thumb"></span></span>
+      </div>
+    </div>
+
+    <div class="creed">
+      <span class="creed__start">I build</span>
+      <span class="creed__end">engaging visuals</span>
+    </div>
+  </section>
   </main>
 
   <!-- Minimalist Contact dialog (hidden on initial load) -->
@@ -286,6 +344,6 @@
 
   <!-- GSAP 3.12.5 bundled locally with CDN fallback handled in main.js -->
   <script src="./js/vendor/gsap.min.js" defer></script>
-  <script src="./js/main.js?v=10" defer></script>
+  <script src="./js/main.js?v=11" defer></script>
 </body>
 </html>

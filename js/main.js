@@ -846,6 +846,15 @@
           if (secondLine) {
             window.setTimeout(() => pulseStagger(secondLine, secondLine), 90);
           }
+          // v2 introduced a real About section below the hero, so the link now
+          // scrolls to it instead of only pulsing the hero title.
+          const aboutEl = document.getElementById('about');
+          if (aboutEl) {
+            aboutEl.scrollIntoView({
+              behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+              block: 'start',
+            });
+          }
         } else if (key === 'works') {
           setActiveNav(null);
           deck.ripple();
