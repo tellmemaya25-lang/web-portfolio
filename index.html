@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=63" />
+  <link rel="stylesheet" href="./css/styles.css?v=64" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -602,6 +602,10 @@
 
   <!-- GSAP 3.12.5 bundled locally with CDN fallback handled in main.js -->
   <script src="./js/vendor/gsap.min.js" defer></script>
-  <script src="./js/main.js?v=24" defer></script>
+  <!-- Ask-34: ScrollTrigger is NOT bundled in the core file above (js/vendor/gsap.min.js is
+       3.12.5 core only). Same 3.12.5 release, so plugin and core cannot skew; loads before
+       main.js and is order-dependent, which is why defer is on all three. -->
+  <script src="./js/vendor/ScrollTrigger.min.js" defer></script>
+  <script src="./js/main.js?v=25" defer></script>
 </body>
 </html>

@@ -1519,6 +1519,124 @@
   /**
    * Boots the portfolio once DOM and GSAP are available.
    */
+  /**
+   * Ask-34: the hero -> About handoff. Two triggers, both optional by construction:
+   *
+   *  1. the 10-column cream horizon (`.about__steps > span`) SCRUBS upward as the section
+   *     arrives, so the ridge keeps climbing while you scroll into it and lowers again when
+   *     you scroll back -- that lockstep is what "the strips move up when I scroll down" asks
+   *     for, and it is why this is a scrub rather than a one-shot;
+   *  2. the three content blocks play a one-shot 18px rise + fade so the section arrives
+   *     rather than simply being there.
+   *
+   * Every animated property's resting CSS value is the visible, finished-looking one, and
+   * this function writes nothing unless GSAP + ScrollTrigger are both present and the user
+   * has not asked for reduced motion. A JS failure therefore yields exactly the pre-Ask-34
+   * page, not a half-revealed one -- the same defensive shape initCardDeck() uses for the
+   * ripple ("does NOT bail on !window.gsap" for its class writes; here there are no class
+   * writes to preserve, so bailing is the whole story).
+   */
+  function initAboutReveal() {
+    const section = document.querySelector('.about');
+    if (!section) return;
+    const strips = Array.from(section.querySelectorAll('.about__steps > span'));
+    if (!strips.length) return;
+    if (prefersReducedMotion()) return;
+    if (!window.gsap || !window.ScrollTrigger) return;
+
+    /* One clock with the rest of the page: --deck-dur is 0.5s and --deck-ease is
+       cubic-bezier(0.33, 1, 0.68, 1), which is an ease-out-cubic curve -- power2.out is
+       GSAP's nearest built-in, so the reveal does not introduce a fourth duration into the
+       deck's timing vocabulary. */
+    const rootStyle = getComputedStyle(document.documentElement);
+    const readVar = (name, fallback) => {
+      const n = parseFloat(rootStyle.getPropertyValue(name));
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const dur = readVar('--deck-dur', 0.5);
+
+    /* Travel is MEASURED, not hard-coded. A hump's visible height is the distance between the
+       strip's top and the section's top edge -- the part that reads against the hero. Rise
+       = 12px + 0.45px per visible px, capped at 40px: the "subtle" band. At desktop,
+       --step-y 0 gives 64px visible -> 40px, and --step-y 41 gives 23px -> 22.4px, so the tall
+       humps climb further and the ridge sharpens instead of sliding as a slab. Using rects
+       rather than the -64px/200px constants keeps this one implementation correct under the
+       <=860px breakpoint too, where the container is -36/120 and the offsets scale by 0.45. */
+    const docTop = (el) =>
+      el.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0);
+
+    window.gsap.registerPlugin(window.ScrollTrigger);
+
+    window.gsap.to(strips, {
+      y: (i, el) => {
+        const visible = Math.max(0, docTop(section) - docTop(el));
+        return -(12 + Math.min(visible * 0.45, 28));
+      },
+      ease: 'none',
+      scrollTrigger: {
+        trigger: section,
+        /* entry only: the ridge is fully risen once the section owns the screen. `top 25%`
+           (not a % of the element) because the About section is >=100svh after D2. */
+        start: 'top 85%',
+        end: 'top 25%',
+        scrub: 0.6,
+        // re-run the measured function values on resize / breakpoint change
+        invalidateOnRefresh: true,
+      },
+    });
+
+    const blocks = ['.about__persona', '.about__bio-card', '.skill-deck']
+      .map((sel) => section.querySelector(sel))
+      .filter(Boolean);
+
+    if (blocks.length) {
+      /* transform + opacity only. On .about__bio-card that is safe for the Ask-32 ribbon
+         because container-type: inline-size already gives the card paint containment -- it is
+         its own blend group, so an extra stacking context changes nothing about the multiply. */
+      window.gsap.fromTo(
+        blocks,
+        { y: 18, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: dur,
+          ease: 'power2.out',
+          stagger: dur * 0.18,
+          // one-shot on purpose: scrolling back to the hero must not re-hide the section
+          scrollTrigger: { trigger: section, start: 'top 78%', once: true },
+        }
+      );
+    }
+  }
+
+  /**
+   * ScrollTrigger is NOT in the vendored core (js/vendor/gsap.min.js is 3.12.5 core only --
+   * verified: no pinSpacing/toggleActions/scrub symbols in it). It ships as
+   * js/vendor/ScrollTrigger.min.js from the same 3.12.5 release; this mirrors
+   * ensureGsapAndStart()'s existing CDN fallback for the plugin, and like that function it
+   * degrades by simply not running.
+   */
+  function ensureScrollTriggerThen(run) {
+    if (window.ScrollTrigger) {
+      run();
+      return;
+    }
+    const cdns = [
+      'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js',
+      'https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js',
+    ];
+    const loadNext = (index) => {
+      if (index >= cdns.length) return; // no reveal, no DOM writes: the page is as it was
+      const script = document.createElement('script');
+      script.src = cdns[index];
+      script.crossOrigin = 'anonymous';
+      script.onload = () => (window.ScrollTrigger ? run() : loadNext(index + 1));
+      script.onerror = () => loadNext(index + 1);
+      document.head.appendChild(script);
+    };
+    loadNext(0);
+  }
+
   function bootstrap() {
     let navApi = null;
     initMascot();
@@ -1532,6 +1650,7 @@
     });
     initStaggerText();
     initSkillDeck();
+    ensureScrollTriggerThen(initAboutReveal);
     navApi = initNavigation(deck, modal, lightbox);
   }
 

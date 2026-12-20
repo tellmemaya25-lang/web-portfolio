@@ -421,9 +421,13 @@ refs = dict(re.findall(r'(styles\.css|main\.js)\?v=(\d+)', HTML))
 # css/styles.css, bump it and update
 # this line -- a stale assertion is worse than none, and forgetting the bump is the classic
 # "the fix is in main and the browser still shows the old paint" bug on a no-build static site.
-chk('html: styles.css cache ref is v63 (Ask-32 proportion pass)', refs.get('styles.css') == '63', str(refs))
+chk('html: styles.css cache ref is v64 (Ask-34 scroll reveal)', refs.get('styles.css') == '64', str(refs))
 chk('html: cache ref moved forward from the v59 base', int(refs.get('styles.css', 0)) > 59, str(refs))
-chk('html: main.js left at v24 (no JS in this change)', refs.get('main.js') == '24', str(refs))
+# Ask-34 is the first JS change of this session, by the user's decision (D1 = GSAP ScrollTrigger
+# rather than CSS scroll timelines). The v24 pin was not deleted, it was MOVED FORWARD and renamed:
+# the assertion still forbids an un-bumped main.js, it just no longer forbids a bumped one.
+chk('html: main.js cache ref is v25 (Ask-34 added the reveal; keep bumping on every JS edit)',
+    refs.get('main.js') == '25', str(refs))
 
 # ── 8. mobile parity ───────────────────────────────────────────────────────
 subs = [re.search(r'\.about__badge\s*\{([^}]*)\}', b) for b in media_blocks('max-width:860px')]
@@ -486,7 +490,7 @@ import subprocess
 # the file from ever describing its own history.
 _PINNED = ('css/styles.css', 'index.html')
 PLAN = (ROOT / 'ABOUT-PROPORTIONS-PLAN.md').read_text()
-PLAN_BLOB = 'ad506d78546957fe60111a2c52f3f906d0616abf'
+# (the old PLAN_BLOB pin of ad506d78 is retired -- see the note in section 4)
 def _git(*args):
     try:
         r = subprocess.run(['git'] + list(args), cwd=ROOT, capture_output=True, text=True)
@@ -503,8 +507,8 @@ def _git(*args):
 # drive-by tweak cannot hide inside a commit that is already expected to be large. Regenerated
 # from `git diff -U0 dc31297` at the time of writing; add lines to it deliberately, never silently.
 ALLOW_DELTA = {
-    'css/styles.css': ['-/* 10-column ascending cream staircase (Figma nodes 2073:335..2074:349) */', '+/* 10-column cream staircase (Figma nodes 2073:335..2074:349).', '+   The design is NOT a monotone ramp: strip tops (group units) are', '+   16, 5, -6, 10, 15, 13, 22, 13, 5, -11 -> a peak at strip 3, a valley at strip 7,', "+   then a taller climb to strip 10. Measured off the canvas screenshot the field's", '+   top edge steps 184, 169, 155, 176, 182, 167, 154 (span 30px = 32.5 units =', '+   40.7 CSS px @1280). --step-y below is (t_i + 11) x 1.25, so the bottoms stay', '+   flush at top+height (inside the cream, never a floating tab) and only the', '+   silhouette moves: the container box is untouched, nothing else shifts. */', '-    ellipse at 50% 50%,', '+    ellipse closest-side at 50% 50%,', '-    rgba(245, 240, 224, 0) 78%', '+    rgba(245, 240, 224, 0) 100%', '-    ellipse at 50% 50%,', '+    ellipse closest-side at 50% 50%,', '-  margin-top: clamp(-46px, -4vw, -28px);', '-  margin-left: clamp(-6px, -0.4vw, 0px);', '+  /* Ask-32 proportions. Figma 2119:200 "logo" sits at (124.02, 72.47) inside the card', "+     (2119:231: 411x359.5 @ 92,63.5), i.e. 7.79% of the card's width from its left edge and", "+     2.18% of that width below its top edge. The card's own padding (clamp(44px,4.4vw,66px)", '+     left, clamp(52px,5.2vw,72px) top) is measured from the SAME border box, so the margins', '+     have to subtract it -- shipping `margin-left: 7.79cqw` on top of the padding would put', '+     the flame at 89px instead of 32.7px. Negative results are correct: the flame is meant to', "+     rise 26px above the union's visible top edge (y 34.5 units), which is what the comp shows.", '+     Viewport units were the old model (11vw / -4vw) and drift: at 1920 the card is 667px wide', "+     and the design's 33.11% is 220.8px, not the 152px the clamp caps at. */", '+  margin-top: calc(2.18cqw - clamp(52px, 5.2vw, 72px));', '+  margin-left: calc(7.79cqw - clamp(44px, 4.4vw, 66px));', "+  /* 136.073 / 411 = 33.11% of the card, read out of the committed asset's own box. */", '+  width: clamp(100px, 33.11cqw, 220px);', "+  /* Ask-32: the plate's bbox is at (147.09, 136.93) inside the 411x359.5 card, so its left", "+     edge is 13.40% of the card's width from the card's left edge and its top 17.87% of that", "+     width below the card's top edge. Subtracting the card's padding (which is measured from", '+     the same border box) gives the margins. The card is 439px wide at 1280vw (its real grid', '+     width: --hero-margin-left/right are clamp(22px,4.07vw,76px) and clamp(22px,3.84vw,72px)),', '+     so the plate belongs 58.8px in and 78.4px down, which after the padding (56.3 / 66.6) is', '+     margin-left 2.5px and margin-top 11.8px -- the ribbon was sitting ~32px lower than the comp.', '+     The old margin-left of 0 looked harmless only because the 56.3px padding was already doing', '+     most of the inset; on a 668px card at 1920vw a 0 inset is 6.6% instead of 13.40%. */', '+  margin-top: calc(17.87cqw - clamp(52px, 5.2vw, 72px));', '+  margin-left: calc(13.4cqw - clamp(44px, 4.4vw, 66px));', '-  fill: #f9d7d7;', "+  /* Ask-31 (user's call, 2026-12-20): the node stores #f9d7d7 + MULTIPLY -- kept in", '+     assets/about/about-badge.svg untouched, that file is still the design truth for the', '+     SHAPE -- but the comp RENDERS #e45430, and no #f9d7d7 multiply can reach it across the', '+     backdrops this ribbon crosses (#f9c197 over the card, #f9ccb7 over the field; dE76 52 and', '+     56). #e4553d under the same multiply reproduces the comp instead: #e44c2b over the card,', '+     #e45134 over the field, dE76 3.6 / 2.9 from #e45430. See ABOUT-TEXTURE-PLAN.md section 3.', '+     KNOWN COST, measured: where the ribbon crosses the flame (#9a3333 -> #8a110c) the ink', '+     text drops to 1.74:1, and 1.16:1 on the #1a1717 strokes. It was 2.15:1 with the old', '+     plate, so this is worse but not new; cream text would be 8.75:1 there instead. */', '+  fill: #e4553d;', ''],
-    'index.html': ['-  <link rel="stylesheet" href="./css/styles.css?v=60" />', '+  <link rel="stylesheet" href="./css/styles.css?v=63" />', '-    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->', '+    <!-- 10-column stepped cream horizon, Figma nodes 2073:335..2074:349: double', '+         hump (peak s3, valley s7, tallest s10), amplitude 41px = design 32.5u x1.25 -->', '-      <span style="--step-y: 63px"></span>', '-      <span style="--step-y: 52px"></span>', '+      <span style="--step-y: 34px"></span>', '+      <span style="--step-y: 20px"></span>', '+      <span style="--step-y: 6px"></span>', '+      <span style="--step-y: 26px"></span>', '+      <span style="--step-y: 33px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 57px"></span>', '-      <span style="--step-y: 62px"></span>', '-      <span style="--step-y: 50px"></span>', '-      <span style="--step-y: 40px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 10px"></span>', '-              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.62  0 0 0 0 0.24  0 0 0 0.26 0" result="tintedClouds" />', '+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 1  0 0 0 0 0.867  0 0 0 0 0.508  0 0 0 0.13 0.13" result="tintedClouds" />', '-            src="./assets/about/portrait-cutout.png"', '+            src="./assets/about/portrait-cutout.png?v=2"', '-            width="784"', '-            height="910"', '+            width="832"', '+            height="966"', '-            src="./assets/about/portrait-cutout.png"', '+            src="./assets/about/portrait-cutout.png?v=2"', '-            width="784"', '-            height="910"', '+            width="832"', '+            height="966"', ''],
+    'css/styles.css': ['+  /* Ask-34 (D2): the section fills the screen the way .hero already does', '+     (min-height: 100svh). min-height, NOT height: the content here measures ~700-720px at', '+     1280vw, so on a short window a fixed height would clip the copy, and it would also need', "+     overflow:hidden -- which would cut the steps' -64px overlap into the hero and the", "+     portrait's negative margins. The vh line is the fallback; svh (no mobile URL bar) wins", '+     where supported. Below 861px the stacked content is always taller than the viewport, so', '+     this rule is inert on mobile by construction. */', '+  min-height: 100vh;', '+  min-height: 100svh;', '+}', '+', '+/* Ask-34: distribute the slack a full-viewport section now has. Flex column puts the creed', "+   band flush on the section's bottom edge (it is the last child, and the design calls it the", '+   closing bar), and align-content:center floats the single grid row in the remaining space.', '+   align-items:end (columns bottom-aligned inside the row) is untouched -- different axis. */', '+@media (min-width: 861px) {', '+  .about {', '+    display: flex;', '+    flex-direction: column;', '+  }', '+', '+  .about__inner {', '+    flex: 1 1 auto;', '+    align-content: center;', '+  }', '-/* 10-column ascending cream staircase (Figma nodes 2073:335..2074:349) */', '+/* 10-column cream staircase (Figma nodes 2073:335..2074:349).', '+   The design is NOT a monotone ramp: strip tops (group units) are', '+   16, 5, -6, 10, 15, 13, 22, 13, 5, -11 -> a peak at strip 3, a valley at strip 7,', "+   then a taller climb to strip 10. Measured off the canvas screenshot the field's", '+   top edge steps 184, 169, 155, 176, 182, 167, 154 (span 30px = 32.5 units =', '+   40.7 CSS px @1280). --step-y below is (t_i + 11) x 1.25, so the bottoms stay', '+   flush at top+height (inside the cream, never a floating tab) and only the', '+   silhouette moves: the container box is untouched, nothing else shifts. */', '+/* Ask-34: height 80px -> 200px. Every span stretches from (container top + its --step-y', '+   margin) to the CONTAINER BOTTOM, so all ten bottoms sit flush at one line: with 80px that', '+   line is +16px inside the section, which caps any upward rise at 16px before a sliver of', '+   hero tears through the ridge. 200px buries the bottoms 136px deep -- inert, because the', '+   container is absolute inside overflow:visible, the tops stay -64 + --step-y, and the extra', '+   column is var(--about-bg) painted over var(--about-bg) in both themes. */', '-  height: 80px;', '+  height: 200px;', '-    ellipse at 50% 50%,', '+    ellipse closest-side at 50% 50%,', '-    rgba(245, 240, 224, 0) 78%', '+    rgba(245, 240, 224, 0) 100%', '-    ellipse at 50% 50%,', '+    ellipse closest-side at 50% 50%,', '-  margin-top: clamp(-46px, -4vw, -28px);', '-  margin-left: clamp(-6px, -0.4vw, 0px);', '+  /* Ask-32 proportions. Figma 2119:200 "logo" sits at (124.02, 72.47) inside the card', "+     (2119:231: 411x359.5 @ 92,63.5), i.e. 7.79% of the card's width from its left edge and", "+     2.18% of that width below its top edge. The card's own padding (clamp(44px,4.4vw,66px)", '+     left, clamp(52px,5.2vw,72px) top) is measured from the SAME border box, so the margins', '+     have to subtract it -- shipping `margin-left: 7.79cqw` on top of the padding would put', '+     the flame at 89px instead of 32.7px. Negative results are correct: the flame is meant to', "+     rise 26px above the union's visible top edge (y 34.5 units), which is what the comp shows.", '+     Viewport units were the old model (11vw / -4vw) and drift: at 1920 the card is 667px wide', "+     and the design's 33.11% is 220.8px, not the 152px the clamp caps at. */", '+  margin-top: calc(2.18cqw - clamp(52px, 5.2vw, 72px));', '+  margin-left: calc(7.79cqw - clamp(44px, 4.4vw, 66px));', "+  /* 136.073 / 411 = 33.11% of the card, read out of the committed asset's own box. */", '+  width: clamp(100px, 33.11cqw, 220px);', "+  /* Ask-32: the plate's bbox is at (147.09, 136.93) inside the 411x359.5 card, so its left", "+     edge is 13.40% of the card's width from the card's left edge and its top 17.87% of that", "+     width below the card's top edge. Subtracting the card's padding (which is measured from", '+     the same border box) gives the margins. The card is 439px wide at 1280vw (its real grid', '+     width: --hero-margin-left/right are clamp(22px,4.07vw,76px) and clamp(22px,3.84vw,72px)),', '+     so the plate belongs 58.8px in and 78.4px down, which after the padding (56.3 / 66.6) is', '+     margin-left 2.5px and margin-top 11.8px -- the ribbon was sitting ~32px lower than the comp.', '+     The old margin-left of 0 looked harmless only because the 56.3px padding was already doing', '+     most of the inset; on a 668px card at 1920vw a 0 inset is 6.6% instead of 13.40%. */', '+  margin-top: calc(17.87cqw - clamp(52px, 5.2vw, 72px));', '+  margin-left: calc(13.4cqw - clamp(44px, 4.4vw, 66px));', '-  fill: #f9d7d7;', "+  /* Ask-31 (user's call, 2026-12-20): the node stores #f9d7d7 + MULTIPLY -- kept in", '+     assets/about/about-badge.svg untouched, that file is still the design truth for the', '+     SHAPE -- but the comp RENDERS #e45430, and no #f9d7d7 multiply can reach it across the', '+     backdrops this ribbon crosses (#f9c197 over the card, #f9ccb7 over the field; dE76 52 and', '+     56). #e4553d under the same multiply reproduces the comp instead: #e44c2b over the card,', '+     #e45134 over the field, dE76 3.6 / 2.9 from #e45430. See ABOUT-TEXTURE-PLAN.md section 3.', '+     KNOWN COST, measured: where the ribbon crosses the flame (#9a3333 -> #8a110c) the ink', '+     text drops to 1.74:1, and 1.16:1 on the #1a1717 strokes. It was 2.15:1 with the old', '+     plate, so this is worse but not new; cream text would be 8.75:1 there instead. */', '+  fill: #e4553d;', '-    height: 44px;', '+    /* Ask-34: was 44px -- bottoms were flush at +8px inside the section, an 8px travel budget.', '+       120px buries them at +84px; the silhouette tops (-36 + step*0.45) are unchanged. */', '+    height: 120px;', ''],
+    'index.html': ['-  <link rel="stylesheet" href="./css/styles.css?v=60" />', '+  <link rel="stylesheet" href="./css/styles.css?v=64" />', '-    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->', '+    <!-- 10-column stepped cream horizon, Figma nodes 2073:335..2074:349: double', '+         hump (peak s3, valley s7, tallest s10), amplitude 41px = design 32.5u x1.25 -->', '-      <span style="--step-y: 63px"></span>', '-      <span style="--step-y: 52px"></span>', '+      <span style="--step-y: 34px"></span>', '+      <span style="--step-y: 20px"></span>', '+      <span style="--step-y: 6px"></span>', '+      <span style="--step-y: 26px"></span>', '+      <span style="--step-y: 33px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 57px"></span>', '-      <span style="--step-y: 62px"></span>', '-      <span style="--step-y: 50px"></span>', '-      <span style="--step-y: 40px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 10px"></span>', '-              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.62  0 0 0 0 0.24  0 0 0 0.26 0" result="tintedClouds" />', '+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 1  0 0 0 0 0.867  0 0 0 0 0.508  0 0 0 0.13 0.13" result="tintedClouds" />', '-            src="./assets/about/portrait-cutout.png"', '+            src="./assets/about/portrait-cutout.png?v=2"', '-            width="784"', '-            height="910"', '+            width="832"', '+            height="966"', '-            src="./assets/about/portrait-cutout.png"', '+            src="./assets/about/portrait-cutout.png?v=2"', '-            width="784"', '-            height="910"', '+            width="832"', '+            height="966"', '-  <script src="./js/main.js?v=24" defer></script>', '+  <!-- Ask-34: ScrollTrigger is NOT bundled in the core file above (js/vendor/gsap.min.js is', '+       3.12.5 core only). Same 3.12.5 release, so plugin and core cannot skew; loads before', '+       main.js and is order-dependent, which is why defer is on all three. -->', '+  <script src="./js/vendor/ScrollTrigger.min.js" defer></script>', '+  <script src="./js/main.js?v=25" defer></script>', ''],
 }
 if _git('rev-parse', '--git-dir') and _git('rev-parse', 'dc31297:css/styles.css'):
     for _f in _PINNED:
@@ -521,16 +525,26 @@ if _git('rev-parse', '--git-dir') and _git('rev-parse', 'dc31297:css/styles.css'
         # have nothing to do with the source. The exact sequence is pinned in section 10.
         _plus = [l for l in _chg if l[0] == '+']
         _cat = {'css/styles.css': ['closest-side', '245, 240, 224', 'NOT a monotone ramp'],
-                'index.html': ['--step-y', '0.867', 'styles.css?v=63', 'double']}[_f]
+                'index.html': ['--step-y', '0.867', 'styles.css?v=64', 'ScrollTrigger.min.js',
+                               'main.js?v=25']}[_f]
         _gone = [c for c in _cat if not any(c in l for l in _plus)]
         chk('%s: every contracted edit landed' % _f, not _gone,
             'absent: %s' % _gone if _gone else '%d added line(s)' % len(_plus))
     # inside the git guard: outside one, git hash-object still answers but there is nothing to
     # compare to, and an unguarded equality check then fails for every copy -- a false alarm that
     # trains people to ignore the gate.
-    _pb = _git('hash-object', 'ABOUT-PROPORTIONS-PLAN.md')
-    chk('undo: plan doc pinned to its post-undo blob', _pb == PLAN_BLOB,
-        '%s vs %s' % ((_pb or '?')[:7], PLAN_BLOB[:7]))
+    # PLAN_BLOB (a git hash-object of ABOUT-PROPORTIONS-PLAN.md at the Ask-30 undo) was dropped
+    # on purpose: it fired the instant the doc recorded a corrected finding (the F7 reversal),
+    # i.e. it punished the doc for doing its job, and it shipped a red gate in 46f424e. Content-
+    # scoped guards below protect what the undo actually meant. The doc is append-only.
+    _pl = (ROOT / 'ABOUT-PROPORTIONS-PLAN.md').read_text(errors='ignore')
+    chk('undo: the Ask-30 scope decisions are still recorded in the plan doc',
+        'Not doing:' in _pl and 'F4' in _pl and 'main.js?v=24' in _pl,
+        'missing one of: Not doing / F4 / main.js?v=24')
+    chk('undo: the rejected items stay named as rejected (D2/D3/D4 not silently re-adopted)',
+        _pl.count('REJECTED') + _pl.count('rejected') >= 2)
+    chk('F7: the portrait finding is recorded as corrected, not left as "no defect"',
+        'WRONG — reopened and fixed' in _pl)
 else:
     notes.append('not a git checkout (%s): skipped blob-pin checks, content checks still run'
                  % ROOT)
@@ -662,7 +676,8 @@ chk('steps: 10 inline --step-y values', len(tops) == 10, tops)
 chk('steps: reproduce the Figma top profile', tops == STEP_DESIGN, tops)
 chk('steps: amplitude == design 40.7 CSS px', tops and max(tops) - min(tops) == 41, tops)
 chk('steps: tallest strip flush with the container top', tops and min(tops) == 0, tops)
-chk('steps: no strip overruns the 80px row', tops and max(tops) + 39 <= 80, tops)
+chk('steps: no strip overruns the row (200px since Ask-34; was 80px)',
+    tops and max(tops) + 39 <= 200, tops)
 # the shape, not just the numbers: strip 3 and strip 10 are the two highs, strip 7 the low
 chk('steps: double hump, not a monotone ramp',
     tops != sorted(tops) and tops != sorted(tops, reverse=True)
@@ -670,8 +685,12 @@ chk('steps: double hump, not a monotone ramp',
 chk('steps: old shipped ramp is gone',
     not re.search(r'--step-y:\s*(63|52|57|62|40)px', HTML), 'ramp values 63/52/57/62/40')
 st = rule('.about__steps')
-chk('steps: container box unchanged (no layout shift)',
-    prop(st, 'top') == '-64px' and prop(st, 'height') == '80px'
+# Ask-34 grew the row 80px -> 200px ON PURPOSE. The check keeps protecting the thing that
+# actually matters -- the silhouette anchor (top: -64px) and the 10 equal columns -- and pins the
+# new height so a future edit cannot drift it back to 80px and silently reintroduce the +16px
+# ceiling that would tear hero through the ridge when the strips rise.
+chk('steps: silhouette anchor kept, row grown to 200px for rise travel',
+    prop(st, 'top') == '-64px' and prop(st, 'height') == '200px'
     and 'repeat(10, 1fr)' in (st or ''), '%s / %s' % (prop(st, 'top'), prop(st, 'height')))
 chk('steps: mobile still scales the offsets, does not reset them',
     'var(--step-y, 40px) * 0.45' in ' '.join(media_blocks('(max-width:860px)')))
@@ -717,6 +736,128 @@ chk('texture: --texture-image still has exactly one consumer',
     CSST.count('var(--texture-image)') == 1, CSST.count('var(--texture-image)'))
 chk('texture: no grain pseudo-element bolted onto .about',
     re.search(r'\.about::(before|after)', CSST) is None)
+
+# ── 13. Ask-34: scroll reveal (GSAP ScrollTrigger) + full-viewport About ──────
+import hashlib
+
+ST_PATH = ROOT / 'js/vendor/ScrollTrigger.min.js'
+GS_PATH = ROOT / 'js/vendor/gsap.min.js'
+chk('ask34: vendored ScrollTrigger is present', ST_PATH.is_file(), str(ST_PATH))
+# Pinned by hash because a vendored third-party file is exactly the thing that gets swapped
+# silently (a different build, a tampered copy, an older plugin than main.js expects). The core
+# is NOT pinned here because it predates this session and is already covered by the deck gates.
+ST_SHA = 'ad33c2df9ada8a663c2147357828f980d0b7ca731ef33eb3c6e4f327c3b2cda5'
+if ST_PATH.is_file():
+    got = hashlib.sha256(ST_PATH.read_bytes()).hexdigest()
+    chk('ask34: vendored ScrollTrigger matches the pinned 3.12.5 build from npm', got == ST_SHA,
+        got[:16] + '...')
+    stv = re.search(r'ScrollTrigger\s+([0-9]+\.[0-9]+\.[0-9]+)', ST_PATH.read_text(errors='ignore'))
+    gsv = re.search(r'\bgsap\D{0,20}?([0-9]+\.[0-9]+\.[0-9]+)|GSAP\s+([0-9]+\.[0-9]+\.[0-9]+)',
+                    GS_PATH.read_text(errors='ignore'))
+    core = (gsv.group(1) or gsv.group(2)) if gsv else None
+    chk('ask34: plugin and core are the SAME GSAP version (skew fails silently)',
+        stv is not None and core is not None and stv.group(1) == core,
+        '%s vs %s' % (stv.group(1) if stv else None, core))
+tags = re.findall(r'<script[^>]*src="([^"]+)"[^>]*>', HTML)
+order = [t for t in tags if 'gsap.min.js' in t or 'ScrollTrigger.min.js' in t or 'main.js' in t]
+chk('ask34: script order is gsap -> ScrollTrigger -> main.js',
+    len(order) == 3 and 'gsap.min.js' in order[0] and 'ScrollTrigger' in order[1] and 'main.js' in order[2],
+    str(order))
+chk('ask34: all three stay deferred (no parser-blocking script added)',
+    all('defer' in m for m in re.findall(r'<script[^>]*src="[^"]*(?:gsap|ScrollTrigger|main)[^"]*"[^>]*>', HTML)))
+chk('ask34: the plugin is served locally, not from a CDN in the markup',
+    not re.search(r'src="https?://[^"]*(?:gsap|ScrollTrigger)', HTML))
+
+ab = rule('.about')
+chk('ask34: About fills the viewport via min-height (never height -> no clipping)',
+    'min-height: 100vh' in ab and 'min-height: 100svh' in ab
+    and re.search(r'(?<![a-z-])height:\s*100svh', ab) is None, prop(ab, 'min-height'))
+chk('ask34: vh fallback line comes BEFORE svh (order is the fallback)',
+    0 <= ab.find('min-height: 100vh') < ab.find('min-height: 100svh'))
+chk('ask34: .about keeps overflow: visible (the -64px horizon and portrait margins need it)',
+    prop(ab, 'overflow') == 'visible', prop(ab, 'overflow'))
+big = ' '.join(media_blocks('(min-width:861px)'))
+chk('ask34: >=861px turns .about into a flex column so the creed band lands on the bottom edge',
+    'display: flex' in big and 'flex-direction: column' in big, big[:60])
+chk('ask34: the slack goes to .about__inner (centred), not to a fixed spacer',
+    re.search(r'\.about__inner\s*\{[^}]*flex:\s*1[^}]*align-content:\s*center', big) is not None)
+m860 = ' '.join(media_blocks('(max-width:860px)'))
+chk('ask34: <=860px buys the same rise travel (height 44px -> 120px, top still -36px)',
+    re.search(r'\.about__steps\s*\{[^}]*top:\s*-36px[^}]*height:\s*120px', m860) is not None,
+    'the -36px silhouette anchor or the 120px row changed')
+chk('ask34: <=860px keeps the 0.45 --step-y scale (mobile silhouette unchanged)',
+    re.search(r'\.about__steps\s+span\s*\{[^}]*calc\(var\(--step-y,\s*40px\)\s*\*\s*0\.45\)', m860) is not None)
+chk('ask34: exactly one scroll mechanism -- no competing CSS animation-timeline added',
+    'animation-timeline' not in CSST, CSST.count('animation-timeline'))
+
+# the JS itself: bail order is the safety property, so assert it textually
+fn = re.search(r'function initAboutReveal\(\)\s*\{(.*?)\n  \}', JST, re.S)
+chk('ask34: initAboutReveal exists in main.js', fn is not None)
+if fn:
+    body = fn.group(1)
+    chk('ask34: reduced-motion bail comes BEFORE any gsap write',
+        0 <= body.find('prefersReducedMotion()') < body.find('registerPlugin'), 'no bail first')
+    chk('ask34: bails when the plugin or core is missing (no half-applied reveal)',
+        'window.gsap' in body and 'window.ScrollTrigger' in body and body.count('return') >= 4)
+    chk('ask34: registers the plugin', 'registerPlugin' in body)
+    chk('ask34: re-measures on refresh (invalidateOnRefresh), so resize cannot stale the travel',
+        'invalidateOnRefresh: true' in body)
+    chk('ask34: travel comes from getBoundingClientRect, not hard-coded -64/200',
+        'getBoundingClientRect' in body and '-64' not in body and '200' not in body,
+        'hard-coded constants found' if ('-64' in body or '200' in body) else '')
+    chk('ask34: the 40px cap from D4 is in the code', 'Math.min(' in body and '28' in body)
+    chk('ask34: animates transform/opacity only (no margin/height/top -> no reflow per scroll frame)',
+        not re.search(r'\b(margin|marginTop|height|top|padding)\s*:', body), 'layout prop animated')
+    chk('ask34: does not touch the frozen hero deck', '.deck-card' not in body and '.card-deck' not in body)
+    chk('ask34: reuses --deck-dur (one clock), not a new magic duration',
+        "--deck-dur" in body and 'getPropertyValue' in body)
+
+    # THE gap the first probe round exposed: a scrub is what makes the ridge answer the wheel in
+    # both directions. Every other check stayed green when `scrub: 0.6` was replaced by
+    # `toggleActions: "play none none reverse"`, i.e. a one-shot -- which looks identical at rest
+    # and while scrolling down, and only differs when you scroll back up. Asserted per-trigger
+    # block (split on the two gsap calls), because `once: true` is CORRECT on the content reveal
+    # and a whole-function substring test cannot tell those two decisions apart.
+    hz = re.search(r"gsap\.to\(strips,\s*\{(.*?)\n    \}\);", body, re.S)
+    chk('ask34: the ridge is a gsap.to(strips, ...) block the gate can see', hz is not None)
+    if hz:
+        hz = hz.group(1)
+        chk('ask34: the ridge SCRUBS -- reverses on scroll-up (D4), not a one-shot',
+            re.search(r'\bscrub:', hz) is not None and 'toggleActions' not in hz
+            and 'once: true' not in hz, 'one-shot/toggle instead of scrub')
+        chk('ask34: scrub is a NUMBER (0.6s catch-up) -- scrub:true is instant and feels welded',
+            re.search(r'scrub:\s*0\.6\b', hz) is not None, re.findall(r'scrub:[^,\n]*', hz))
+        chk('ask34: linear ease on the scrub (a non-linear ease on a scrub rubber-bands)',
+            "ease: 'none'" in hz)
+        chk('ask34: the scrub window is the planned one (top 85% -> top 25%)',
+            "start: 'top 85%'" in hz and "end: 'top 25%'" in hz)
+    # sliced rather than regex-terminated: the fromTo call is wrapped by an `if (blocks.length)`,
+    # so its closing `});` is indented differently from the horizon call's.
+    ct = body[body.find('gsap.fromTo('):] if 'gsap.fromTo(' in body else ''
+    chk('ask34: the content reveal exists as a gsap.fromTo(...) block the gate can see',
+        bool(ct), 'fromTo gone/renamed')
+    chk('ask34: the content reveal stays a deliberate one-shot (scroll-up must not re-hide it)',
+        'once: true' in ct, 'once:true missing/renamed')
+    chk('ask34: the content reveal does NOT scrub (D4: only the ridge is wheel-locked)',
+        'scrub' not in ct, 'scrub leaked into the content reveal')
+chk('ask34: reveal is wired from bootstrap(), not a new DOMContentLoaded handler',
+    'ensureScrollTriggerThen(initAboutReveal)' in JST
+    and JST.count("addEventListener('DOMContentLoaded'") == 2, JST.count("addEventListener('DOMContentLoaded'"))
+# localStorage already appears in main.js at the branch base (the theme restore), so a blanket ban
+# would be false. Two guards instead of one vacuous one: the new function must not mention storage
+# at all, and the WHOLE-FILE count must equal the base commit's -- read from git rather than from a
+# remembered number, and skipped (with a note, not a pass) where there is no git to ask.
+_rb = _git('show', 'c786c99:js/main.js')
+chk('ask34: the reveal function itself writes nothing to storage',
+    'localStorage' not in (fn.group(1) if fn else ''), 'localStorage inside initAboutReveal')
+if _rb:
+    chk('ask34: whole-file storage use unchanged vs the branch base',
+        nocmt(_rb).count('localStorage') == JST.count('localStorage'),
+        'base %d vs now %d' % (nocmt(_rb).count('localStorage'), JST.count('localStorage')))
+else:
+    notes.append('no git checkout: skipped the base-vs-now storage comparison')
+chk('ask34: the executable DOM test ships with the repo',
+    (ROOT / 'tests/verify_scroll_reveal.js').is_file())
 
 
 ok = sum(1 for _, c, _ in results if c)

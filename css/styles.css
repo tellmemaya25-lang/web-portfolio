@@ -1773,6 +1773,31 @@ html[data-theme='dark'] .contact-modal__close:hover {
   padding-top: 48px;
   overflow: visible;
   transition: background-color 0.35s ease;
+  /* Ask-34 (D2): the section fills the screen the way .hero already does
+     (min-height: 100svh). min-height, NOT height: the content here measures ~700-720px at
+     1280vw, so on a short window a fixed height would clip the copy, and it would also need
+     overflow:hidden -- which would cut the steps' -64px overlap into the hero and the
+     portrait's negative margins. The vh line is the fallback; svh (no mobile URL bar) wins
+     where supported. Below 861px the stacked content is always taller than the viewport, so
+     this rule is inert on mobile by construction. */
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+/* Ask-34: distribute the slack a full-viewport section now has. Flex column puts the creed
+   band flush on the section's bottom edge (it is the last child, and the design calls it the
+   closing bar), and align-content:center floats the single grid row in the remaining space.
+   align-items:end (columns bottom-aligned inside the row) is untouched -- different axis. */
+@media (min-width: 861px) {
+  .about {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .about__inner {
+    flex: 1 1 auto;
+    align-content: center;
+  }
 }
 
 /* 10-column cream staircase (Figma nodes 2073:335..2074:349).
@@ -1783,12 +1808,18 @@ html[data-theme='dark'] .contact-modal__close:hover {
    40.7 CSS px @1280). --step-y below is (t_i + 11) x 1.25, so the bottoms stay
    flush at top+height (inside the cream, never a floating tab) and only the
    silhouette moves: the container box is untouched, nothing else shifts. */
+/* Ask-34: height 80px -> 200px. Every span stretches from (container top + its --step-y
+   margin) to the CONTAINER BOTTOM, so all ten bottoms sit flush at one line: with 80px that
+   line is +16px inside the section, which caps any upward rise at 16px before a sliver of
+   hero tears through the ridge. 200px buries the bottoms 136px deep -- inert, because the
+   container is absolute inside overflow:visible, the tops stay -64 + --step-y, and the extra
+   column is var(--about-bg) painted over var(--about-bg) in both themes. */
 .about__steps {
   position: absolute;
   left: 0;
   right: 0;
   top: -64px;
-  height: 80px;
+  height: 200px;
   display: grid;
   grid-template-columns: repeat(10, 1fr);
   pointer-events: none;
@@ -2363,7 +2394,9 @@ html[data-theme='dark'] .about__bio {
 
   .about__steps {
     top: -36px;
-    height: 44px;
+    /* Ask-34: was 44px -- bottoms were flush at +8px inside the section, an 8px travel budget.
+       120px buries them at +84px; the silhouette tops (-36 + step*0.45) are unchanged. */
+    height: 120px;
   }
 
   .about__steps span {
