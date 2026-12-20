@@ -1782,6 +1782,11 @@ html[data-theme='dark'] .contact-modal__close:hover {
      this rule is inert on mobile by construction. */
   min-height: 100vh;
   min-height: 100svh;
+  /* Ask-37: the black creed band's own height, computed from the SAME clamp()s .creed uses
+     (2 x padding + line-height x font-size + the 1px top border). It is not a magic number:
+     the profile's bottom-edge anchor below is measured against it, and tests/verify_about.py
+     recomputes it from the .creed rule so the two cannot drift apart. */
+  --creed-h: calc(clamp(16px, 2.1vw, 30px) * 2 + clamp(18px, 4.3vw, 56px) * 1.08 + 1px);
 }
 
 /* Ask-34: distribute the slack a full-viewport section now has. Flex column puts the creed
@@ -1940,6 +1945,54 @@ html[data-theme='dark'] .about__aura {
   width: 100%;
   height: auto;
   filter: drop-shadow(0 28px 24px rgba(0, 0, 0, 0.25));
+}
+
+/* ── Ask-37: the profile stands ON the bottom edge ───────────────────────────────────────
+   Three instructions, one block, and only >=1081px: occupy 80% of the vertical space, bottom
+   snug against the bottom edge, and on top of every other layer, with the HOBBY/MUSIKA text
+   travelling with it. Deliberately NOT applied at 861-1080: there the grid has two rows, so a
+   row-bottom anchor is not the section's bottom edge, and Ask-34's centring stays as shipped.
+   <=860 keeps its stacked, centred 74vw portrait untouched.
+   0.8613 = 832/966, the cutout's own intrinsic aspect (pinned by the gate against the PNG), so
+   the box stays width-driven like the rest of the file: height resolves from the image, and
+   'height: auto' on .about__portrait-main keeps the no-distortion property the gate protects. */
+@media (min-width: 1081px) {
+  /* Ask-34 centred the single grid ROW in the slack; the portrait now needs that slack taken by
+     the row itself so its bottom line IS the section's bottom edge. Nothing else moves:
+     .about__bio-card and .skill-deck are both align-self: center, and an item centred inside a
+     stretched row lands on exactly the same centre line as one inside a centred row. */
+  .about__inner {
+    align-content: stretch;
+  }
+
+  .about__persona {
+    width: calc(80vh * 0.8613);
+    width: calc(80svh * 0.8613);
+    min-height: 0;
+    /* "shift it to the right by 20%" -- NOT a transform: initAboutReveal() animates this
+       element's transform for the entry reveal and GSAP overwrites the whole property, so a
+       transform here would be erased on the first scroll. `left` on a position:relative grid
+       item offsets the cluster permanently, takes the aura + HOBBY + MUSIKA with it, and costs
+       no reflow. Resolves against the persona's grid column (67px @1280, 102px @1920), which
+       is a modest nudge; 20% of the SECTION would be 256px and put her over the skill deck. */
+    left: 20%;
+    /* snug: the persona box's bottom border edge lands on the SECTION's bottom edge, i.e. the
+       creed band's bottom, so the cutout stands in front of the black banner. */
+    margin-bottom: calc(-1 * var(--creed-h));
+    z-index: 6;  /* above .skill-deck (4) and .about__bio-card (3) */
+  }
+
+  /* The figure used to carry the overlap and its own vw width; the cluster box now owns both. */
+  .about__portrait {
+    width: 100%;
+    margin: 0;
+  }
+
+  /* The ghost sat 2% below the figure. With the bottom flush that sliver would paint past the
+     section (it is the last one, overflow: visible) onto --bg-base. */
+  .about__portrait-shadow {
+    bottom: 0;
+  }
 }
 
 /* Center warm golden bio card — exact Figma 2119:231 Union peak shape,
@@ -2115,10 +2168,15 @@ html[data-theme='dark'] .about__bio {
 
 .about__bio p {
   margin: 0 0 0.95em;
-  font-size: clamp(11px, 0.88vw, 13.5px);
+  /* Ask-37 (user): the copy was clamp(11px, 0.88vw, 13.5px) -- 11.3px at 1280vw and capped at
+     13.5px at ANY width, i.e. under the 16px body baseline on every screen, at weight 300 with
+     -0.03em tracking. Raised to a 15-17px ramp (16px at 1280, 17px from 1360 up). line-height
+     1.7 -> 1.6 and tracking halved so the block gains ~15% height instead of ~45%: the card's
+     height comes from this copy, and the section is min-height: 100svh. */
+  font-size: clamp(15px, 1.25vw, 17px);
   font-weight: 300;
-  line-height: 1.7;
-  letter-spacing: -0.03em;
+  line-height: 1.6;
+  letter-spacing: -0.01em;
   text-transform: capitalize;
   color: inherit;
 }
