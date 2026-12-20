@@ -24,12 +24,20 @@
 
   /* Surface & ink palette */
   --bg-base: #f6f5f3;
-  --about-bg: #f7f4ee;
+  --about-bg: #fff2d9;
+  --bio-card-bg: #ffebc6;
+  --bio-card-ink: #1f1b16;
   --wordmark-stroke: rgba(26, 23, 23, 0.16);
-  /* #000 matches the portrait's backdrop exactly, so the two read as one
-     continuous mass. */
-  --creed-bg: #000000;
-  --creed-ink: #f5eeee;
+  --wordmark-fill: rgba(39, 39, 32, 0.28);
+  --hobby-ink: #c6b18b;
+  --skill-card-bg: #fdf4e3;
+  --skill-card-border: #4a4a35;
+  --skill-card-ink: #272720;
+  --creed-bg: #272720;
+  --creed-ink: #fff2d9;
+  --creed-border-top: transparent;
+  --nav-scrolled-bg: rgba(246, 245, 243, 0.82);
+  --nav-scrolled-border: rgba(26, 23, 23, 0.1);
   --deck-label-ink: #f1efef;
   --deck-dash: rgba(26, 23, 23, 0.72);
   /* One clock for the whole deck. The expand/squeeze, the dash colour, the maroon
@@ -102,12 +110,20 @@
 html[data-theme='dark'] {
   color-scheme: dark;
   --bg-base: #0d0b0b;
-  --about-bg: #141212;
+  --about-bg: #141210;
+  --bio-card-bg: #1e1914;
+  --bio-card-ink: #efe6d8;
   --wordmark-stroke: rgba(245, 238, 238, 0.14);
-  /* Stays black in dark mode too — an inverted light bar would slice a hard
-     seam straight through the bottom of the portrait. */
-  --creed-bg: #000000;
-  --creed-ink: #f5eeee;
+  --wordmark-fill: rgba(255, 242, 217, 0.14);
+  --hobby-ink: rgba(209, 192, 158, 0.56);
+  --skill-card-bg: #1c1a18;
+  --skill-card-border: rgba(245, 238, 238, 0.72);
+  --skill-card-ink: #f5eeee;
+  --creed-bg: #0b0a09;
+  --creed-ink: #fff2d9;
+  --creed-border-top: rgba(255, 242, 217, 0.14);
+  --nav-scrolled-bg: rgba(20, 18, 16, 0.82);
+  --nav-scrolled-border: rgba(245, 238, 238, 0.12);
   --deck-label-ink: #f1efef;
   --deck-dash: rgba(245, 238, 238, 0.55);
   --texture-image: url('../assets/texture-dark.png');
@@ -233,6 +249,13 @@ textarea:focus-visible {
   left: 0;
   z-index: 30;
   pointer-events: none;
+  transform: translateY(0);
+  transition: transform 0.24s cubic-bezier(0.23, 1, 0.32, 1);
+  will-change: transform;
+}
+
+.site-header.is-hidden {
+  transform: translateY(-110%);
 }
 
 .nav-pill {
@@ -242,9 +265,23 @@ textarea:focus-visible {
   gap: var(--nav-gap);
   height: var(--nav-height);
   padding: 0 var(--nav-pad-x);
-  background-color: var(--nav-bg);
+  background-color: transparent;
+  border-right: 1px solid transparent;
+  border-bottom: 1px solid transparent;
   border-radius: 0 var(--nav-radius) var(--nav-radius) 0;
-  transition: background-color 0.35s ease;
+  transition:
+    background-color 0.28s ease,
+    border-color 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+.site-header.is-scrolled .nav-pill {
+  background-color: var(--nav-scrolled-bg);
+  border-right-color: var(--nav-scrolled-border);
+  border-bottom-color: var(--nav-scrolled-border);
+  backdrop-filter: blur(12px) saturate(1.15);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 
 .nav-brand {
@@ -1262,10 +1299,57 @@ html[data-theme='dark'] .contact-modal__close:hover {
   font-weight: 500;
 }
 
+.contact-form__direct {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--wordmark-stroke);
+}
+
+.contact-direct__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.contact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 9999px;
+  border: 1px solid var(--card-border);
+  background-color: var(--input-bg);
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.contact-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.contact-pill__tag {
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background-color: var(--wordmark-stroke);
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 .contact-form__actions {
   display: flex;
   justify-content: flex-end;
-  margin-top: 2px;
+  margin-left: auto;
 }
 
 .cta-btn--submit {
@@ -1661,222 +1745,601 @@ html[data-theme='dark'] .contact-modal__close:hover {
 }
 
 /* ==========================================================================
-   About Me — Light mode v2
-   Figma node 129:420 (1024x1077). The hero occupies the first 486px; this
-   section is the remaining 591px. Artboard grid: 5 columns x 174px,
-   19px gutters, 39px side offsets. Portrait node 129:384 measures 611x827,
-   which is the aspect ratio used below.
+   About Me — Light mode v2 (Figma node 2075:373 inside 2042:8)
+   Warm cream section with 10-step ascending horizon, cutout portrait overlapping
+   the closing creed bar, golden bio card with flame emblem & tilted ABOUT ME
+   badge, and an interactive 3-card skill shuffle deck.
    ========================================================================== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .about {
   position: relative;
-  z-index: 1;
+  z-index: 2;
+  isolation: isolate;
   background-color: var(--about-bg);
   color: var(--ink);
-  overflow: hidden;
+  /* Pull slightly upward so the 10-column stepped horizon rises into the hero base */
+  margin-top: -48px;
+  padding-top: 48px;
+  overflow: visible;
   transition: background-color 0.35s ease;
 }
 
-/* Oversized rotated wordmark sitting behind the portrait. */
-.about__wordmark {
+/* 10-column ascending cream staircase (Figma nodes 2073:335..2074:349) */
+.about__steps {
   position: absolute;
-  left: -0.35em;
-  bottom: 42%;
-  font-size: clamp(54px, 9vw, 132px);
-  font-weight: 300;
-  line-height: 1;
-  letter-spacing: 0.05em;
-  color: transparent;
-  -webkit-text-stroke: 1px var(--wordmark-stroke);
-  transform: rotate(-90deg);
-  transform-origin: left bottom;
+  left: 0;
+  right: 0;
+  top: -64px;
+  height: 80px;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.about__steps span {
+  display: block;
+  margin-top: var(--step-y, 40px);
+  background-color: var(--about-bg);
+  transition: background-color 0.35s ease;
+}
+
+.about__inner {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.95fr) minmax(280px, 1.25fr) minmax(240px, 0.95fr);
+  align-items: end;
+  gap: clamp(18px, 2.8vw, 44px);
+  padding: clamp(32px, 5vw, 68px) var(--hero-margin-right) 0 var(--hero-margin-left);
+}
+
+/* Left persona cluster: warm radial aura + HOBBY/MUSIKA + cutout portrait */
+.about__persona {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  min-height: clamp(320px, 34vw, 470px);
+}
+
+.about__aura {
+  position: absolute;
+  left: -4%;
+  bottom: 4%;
+  width: 96%;
+  height: 92%;
+  border-radius: 18px;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(238, 171, 43, 0.42) 0%,
+    rgba(241, 206, 133, 0.24) 48%,
+    rgba(245, 240, 224, 0) 78%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+html[data-theme='dark'] .about__aura {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(238, 171, 43, 0.2) 0%,
+    rgba(238, 171, 43, 0.08) 48%,
+    rgba(20, 18, 16, 0) 76%
+  );
+}
+
+.about__hobby {
+  position: absolute;
+  left: clamp(-6px, 0.2vw, 8px);
+  bottom: clamp(68px, 6.2vw, 104px);
+  z-index: 2;
   pointer-events: none;
   user-select: none;
 }
 
-.about__inner {
-  display: grid;
-  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.28fr) minmax(0, 0.9fr);
-  align-items: end;
-  gap: clamp(20px, 3.4vw, 48px);
-  /* No bottom padding: the portrait must reach the closing strip. The text
-     columns get their own offset instead. */
-  padding: clamp(44px, 8vw, 92px) var(--hero-margin-right) 0 var(--hero-margin-left);
+.about__hobby-label {
+  display: block;
+  margin-bottom: -0.55em;
+  margin-left: 0.15em;
+  font-size: clamp(10px, 0.95vw, 14px);
+  font-weight: 700;
+  letter-spacing: 0.36em;
+  text-transform: uppercase;
+  color: var(--hobby-ink);
+  transform: rotate(-19deg);
+  transform-origin: left bottom;
+  filter: url(#hobby-grain);
 }
 
-.about__copy,
-.roles {
-  padding-bottom: clamp(28px, 4vw, 56px);
+.about__wordmark {
+  display: block;
+  font-size: clamp(46px, 6.2vw, 86px);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--wordmark-fill);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  filter: url(#musika-grain);
 }
 
-/* The portrait has a pure-black (#000) background, so it is presented as an
-   unframed bleed rather than a card: it sits flush against the closing strip,
-   which is also #000, and the two merge with no visible seam. Do not add
-   border-radius or a background here — that reintroduces the edge. */
 .about__portrait {
   position: relative;
-  z-index: 3;
-  margin: 0;
-  align-self: end;
+  z-index: 5;
+  margin: 0 clamp(-118px, -8.5vw, -64px) calc(-1 * clamp(58px, 6.4vw, 94px)) clamp(22px, 3.2vw, 54px);
+  width: min(114%, clamp(275px, 31vw, 440px));
   line-height: 0;
+  pointer-events: none;
 }
 
-.about__portrait img {
+.about__portrait-shadow {
+  position: absolute;
+  left: -9%;
+  bottom: -2%;
   width: 100%;
   height: auto;
-  display: block;
-  /* Native 832x1244 is taller than the design's 611x827 slot; top-aligning
-     keeps the head and hands in frame if the column ever clips. */
-  object-fit: cover;
-  object-position: top center;
+  filter: blur(4.5px);
+  opacity: 0.11;
+  z-index: 1;
 }
 
-/* Only shown when assets/portrait.jpg is absent. */
-.about__portrait.is-missing {
-  min-height: 220px;
-  border: 1.5px dashed var(--wordmark-stroke);
-  border-radius: 14px;
+.about__portrait-main {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 28px 24px rgba(0, 0, 0, 0.25));
 }
 
-.about__portrait-fallback {
+/* Center warm golden bio card — exact Figma 2119:231 Union peak shape,
+   2119:200 flame emblem, 2119:237 tilted ABOUT ME ribbon, and 2081:569 copy */
+.about__bio-card {
+  position: relative;
+  z-index: 3;
+  align-self: center;
+  margin-bottom: clamp(28px, 3.4vw, 52px);
+  padding: clamp(52px, 5.2vw, 72px) clamp(22px, 2.5vw, 34px) clamp(26px, 2.8vw, 36px) clamp(44px, 4.4vw, 66px);
+  background-color: transparent;
+  display: grid;
+  grid-template-columns: minmax(104px, 0.42fr) minmax(0, 1fr);
+  column-gap: clamp(14px, 1.8vw, 24px);
+  align-items: start;
+}
+
+.about__bio-union {
   position: absolute;
-  inset: auto 0 0 0;
-  padding: 10px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-align: center;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--bio-card-bg);
+  filter: url(#bio-paper-texture);
+  pointer-events: none;
+  z-index: 1;
+  transition: fill 0.35s ease;
 }
 
-.about__portrait:not(.is-missing) .about__portrait-fallback {
-  display: none;
+html[data-theme='dark'] .about__bio-union {
+  filter: none;
 }
 
-.about__label {
-  margin: 0 0 clamp(12px, 1.6vw, 20px);
-  font-size: clamp(11px, 0.85vw, 13px);
-  font-weight: 700;
-  letter-spacing: 0.22em;
+.about__emblem {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+  margin-top: clamp(-46px, -4vw, -28px);
+  margin-left: clamp(-6px, -0.4vw, 0px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.about__flame {
+  width: clamp(100px, 11vw, 152px);
+  height: auto;
+  transform: rotate(-6.9deg);
+  filter: url(#flame-watercolor) saturate(1.45) drop-shadow(0 6px 12px rgba(216, 101, 41, 0.18));
+}
+
+html[data-theme='dark'] .about__flame {
+  filter: brightness(1.18) saturate(1.15) drop-shadow(0 6px 14px rgba(232, 77, 46, 0.22));
+}
+
+.about__badge {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  margin: clamp(24px, 3vw, 44px) 0 0 0;
+  width: clamp(98px, 9.8vw, 128px);
+  display: grid;
+  place-items: center;
+  transform: rotate(-8.51deg);
+  z-index: 3;
+}
+
+.about__badge-bg {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  fill: #e84d2e;
+  opacity: 0.88;
+}
+
+.about__badge-text {
+  grid-area: 1 / 1;
+  padding: 6px 10px;
+  font-size: clamp(11px, 1.1vw, 15px);
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
+  color: #fff2d9;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.about__bio {
+  position: relative;
+  z-index: 4;
+  grid-column: 2;
+  grid-row: 1;
+  color: #1f1b16;
+}
+
+html[data-theme='dark'] .about__bio {
+  color: var(--bio-card-ink);
 }
 
 .about__bio p {
-  margin: 0 0 0.85em;
-  font-size: clamp(12px, 0.95vw, 15px);
+  margin: 0 0 0.95em;
+  font-size: clamp(11px, 0.88vw, 13.5px);
   font-weight: 300;
   line-height: 1.7;
-  letter-spacing: -0.01em;
-  color: var(--subtitle-color);
+  letter-spacing: -0.03em;
+  text-transform: capitalize;
+  color: inherit;
 }
 
-/* Role card, drawn as a bordered panel with a decorative scroll track. */
-.roles {
+.about__bio p:last-child {
+  margin-bottom: 0;
+}
+
+/* Right: 3-card interactive skill shuffle deck (Figma 2081:548, 2081:549, 2081:551) */
+.skill-deck {
   position: relative;
   z-index: 4;
+  align-self: center;
   display: flex;
-  gap: 10px;
-  padding: clamp(14px, 1.6vw, 22px);
-  border: 1.5px solid var(--card-border);
-  border-radius: var(--card-radius);
-  background-color: var(--card-bg);
-  box-shadow: var(--card-shadow);
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: clamp(28px, 3.4vw, 52px);
 }
 
-.roles__title {
-  margin: 0;
-  flex-shrink: 0;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  color: var(--muted);
+.skill-deck__stage {
+  position: relative;
+  width: clamp(220px, 21vw, 290px);
+  height: clamp(195px, 19vw, 255px);
 }
 
-.roles__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  flex: 1;
-}
-
-.roles__list li {
-  font-size: clamp(10px, 0.8vw, 12.5px);
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  line-height: 1.45;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--wordmark-stroke);
-}
-
-.roles__list li:last-child {
-  border-bottom: 0;
-}
-
-.roles__scrollbar {
-  align-self: stretch;
-  width: 6px;
-  border-radius: 999px;
-  background-color: var(--wordmark-stroke);
-  flex-shrink: 0;
-}
-
-.roles__thumb {
-  display: block;
-  width: 100%;
-  height: 38%;
-  margin-top: 12%;
-  border-radius: 999px;
-  background-color: var(--accent);
-}
-
-/* Full-bleed closing statement. Measured off the supplied crop (1108x117): the
-   bar is ~10.6% of its own width tall, with ~4.4vw type on a 1.15 line box, so
-   vertical padding lands near 2.6vw. Bar is #000 and type #f5eeee — both
-   sampled from the artwork, and #000 is also what lets the portrait above
-   (pure srgb(0,0,0) corners) bleed into it without a seam. */
-.creed {
+.skill-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(196px, 18.5vw, 252px);
+  min-height: clamp(160px, 15vw, 204px);
+  margin-left: calc(-0.5 * clamp(196px, 18.5vw, 252px));
+  margin-top: calc(-0.5 * clamp(160px, 15vw, 204px));
+  padding: clamp(16px, 1.6vw, 22px) clamp(38px, 3.4vw, 48px) clamp(16px, 1.6vw, 22px) clamp(16px, 1.6vw, 20px);
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: clamp(12px, 2vw, 40px);
-  margin: 0;
-  padding: clamp(16px, 2.6vw, 44px) var(--hero-margin-right) clamp(16px, 2.6vw, 44px) var(--hero-margin-left);
-  background-color: var(--creed-bg);
-  color: var(--creed-ink);
+  align-items: flex-start;
+  text-align: left;
+  background-color: var(--skill-card-bg);
+  border: 4px solid var(--skill-card-border);
+  border-radius: 15px;
+  color: var(--skill-card-ink);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  will-change: transform;
+  transition: background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.25s ease;
+}
+
+.skill-card[data-slot='front'] {
+  z-index: 3;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.14);
+}
+
+.skill-card[data-slot='back-left'] {
+  z-index: 2;
+}
+
+.skill-card[data-slot='back-right'] {
+  z-index: 1;
+}
+
+.skill-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skill-card__title {
+  font-size: clamp(12.5px, 1.1vw, 15.5px);
   font-weight: 700;
-  font-size: clamp(18px, 4.4vw, 58px);
-  line-height: 1.15;
+  line-height: 1.22;
   letter-spacing: -0.02em;
   text-transform: uppercase;
 }
 
-.creed__mid {
-  white-space: nowrap;
+.skill-card__desc {
+  font-size: clamp(10px, 0.85vw, 12px);
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.86;
 }
 
-/* Three groups cannot share one line on a narrow bar. */
-@media (max-width: 700px) {
-  .creed {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    row-gap: 0;
+/* Right-edge decorative graphics from Figma skill cards */
+.skill-card__art {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.skill-card__art--web {
+  right: -4px;
+  opacity: 0.72;
+}
+
+.skill-art__android-top,
+.skill-art__www-bot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  transform: rotate(-90deg);
+}
+
+.skill-art__eyes,
+.skill-art__dots {
+  position: absolute;
+  width: 18px;
+  height: auto;
+}
+
+.skill-art__www-text {
+  position: absolute;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: #fbf0e1;
+}
+
+.skill-card__art--brand {
+  right: 4px;
+  gap: 4px;
+}
+
+.skill-art__brand-top {
+  width: 18px;
+  height: auto;
+}
+
+.skill-art__brand-main {
+  width: 28px;
+  height: auto;
+  transform: rotate(-13.68deg);
+}
+
+.skill-art__brand-pill {
+  width: 20px;
+  height: 12px;
+  border-radius: 5px;
+  background-color: #f2cc6c;
+  border: 1.5px solid #d9b04a;
+}
+
+.skill-card__art--video {
+  right: 6px;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 3px;
+  height: 76%;
+  opacity: 0.78;
+}
+
+.timeline-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 6px;
+  height: 100%;
+}
+
+.timeline-col--3 {
+  width: 4px;
+}
+
+.timeline-col i {
+  display: block;
+  width: 100%;
+  height: var(--h);
+  border-radius: 2px;
+  background-color: var(--c);
+}
+
+.skill-deck__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.skill-deck__btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--skill-card-border);
+  background-color: var(--skill-card-bg);
+  color: var(--skill-card-ink);
+  display: grid;
+  place-items: center;
+  transition: border-color 0.2s ease, color 0.2s ease, transform 0.18s ease;
+}
+
+.skill-deck__btn svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.skill-deck__btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.skill-deck__btn:active {
+  transform: scale(0.92);
+}
+
+.skill-deck__hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Full-bleed closing creed bar (Figma node 2074:353 & 2074:354).
+   Sits at z-index 2 BEHIND .about__portrait (z-index 5), so on desktop the
+   portrait physically overlaps the middle words ("simple and"). */
+.creed {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: clamp(12px, 2vw, 36px);
+  margin: 0;
+  padding: clamp(16px, 2.1vw, 30px) var(--hero-margin-right) clamp(16px, 2.1vw, 30px) var(--hero-margin-left);
+  background-color: var(--creed-bg);
+  border-top: 1px solid var(--creed-border-top);
+  color: var(--creed-ink);
+  font-weight: 800;
+  font-size: clamp(18px, 4.3vw, 56px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  transition: background-color 0.35s ease, border-color 0.35s ease;
+}
+
+.creed__mid {
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+@media (max-width: 1080px) {
+  .about__inner {
+    grid-template-columns: minmax(210px, 0.9fr) minmax(0, 1.3fr);
+    row-gap: 32px;
+  }
+
+  .skill-deck {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+  }
+
+  .about__portrait {
+    margin-bottom: 0;
   }
 }
 
 @media (max-width: 860px) {
+  .about {
+    margin-top: 0;
+    padding-top: 28px;
+  }
+
+  .about__steps {
+    top: -36px;
+    height: 44px;
+  }
+
+  .about__steps span {
+    margin-top: calc(var(--step-y, 40px) * 0.45);
+  }
+
   .about__inner {
     grid-template-columns: 1fr;
     align-items: start;
+    gap: 28px;
+    padding-top: 24px;
+  }
+
+  .about__persona {
+    min-height: 280px;
+    justify-content: center;
   }
 
   .about__portrait {
-    max-width: 46vw;
+    margin: 0 auto;
+    width: min(74vw, 300px);
   }
 
-  .about__wordmark {
-    bottom: auto;
-    top: 8%;
+  .about__bio-card {
+    grid-template-columns: 1fr;
+    row-gap: 14px;
+    margin-bottom: 0;
+  }
+
+  .about__emblem {
+    margin-top: -24px;
+    justify-self: start;
+  }
+
+  .about__badge {
+    margin: 18px 0 0 8px;
+  }
+
+  .about__bio {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .skill-deck {
+    margin-bottom: 28px;
+  }
+
+  .creed__mid {
+    visibility: visible;
+  }
+}
+
+@media (max-width: 700px) {
+  .creed {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    row-gap: 2px;
   }
 }

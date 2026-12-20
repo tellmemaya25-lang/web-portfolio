@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=46" />
+  <link rel="stylesheet" href="./css/styles.css?v=59" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -202,31 +202,116 @@
     </section>
   </div>
 
-  <!-- About Me — Light mode v2 -->
+  <!-- About Me — Light mode v2 (Figma node 2075:373 inside 2042:8) -->
   <section class="about" id="about" aria-labelledby="about-heading">
-    <span class="about__wordmark" aria-hidden="true">MUSIKA</span>
+    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->
+    <div class="about__steps" aria-hidden="true">
+      <span style="--step-y: 63px"></span>
+      <span style="--step-y: 52px"></span>
+      <span style="--step-y: 41px"></span>
+      <span style="--step-y: 57px"></span>
+      <span style="--step-y: 62px"></span>
+      <span style="--step-y: 50px"></span>
+      <span style="--step-y: 40px"></span>
+      <span style="--step-y: 20px"></span>
+      <span style="--step-y: 10px"></span>
+      <span style="--step-y: 0px"></span>
+    </div>
 
     <div class="about__inner">
-      <figure class="about__portrait">
-        <!-- Portrait supplied by the designer: 832x1244 RGBA PNG, flattened to
-             a 55KB progressive JPEG. Its backdrop is pure #000, which is what
-             lets it bleed into the closing strip below. -->
-        <img
-          src="./assets/portrait.jpg"
-          alt="Jeremiah Sabihon"
-          width="611"
-          height="827"
-          onerror="this.closest('.about__portrait').classList.add('is-missing')"
-        />
-        <figcaption class="about__portrait-fallback">Portrait slot</figcaption>
-      </figure>
+      <!-- Left: warm radial aura, HOBBY + MUSIKA, and transparent cutout portrait overlapping the creed bar -->
+      <div class="about__persona">
+        <svg class="sr-only" aria-hidden="true" focusable="false">
+          <defs>
+            <filter id="musika-grain" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" seed="7" result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="5.5" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+              <feGaussianBlur in="displaced" stdDeviation="0.45" />
+            </filter>
+            <filter id="hobby-grain" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="2" seed="11" result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+            <filter id="bio-paper-texture" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.032" numOctaves="4" seed="19" result="clouds" />
+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.62  0 0 0 0 0.24  0 0 0 0.26 0" result="tintedClouds" />
+              <feComposite in="tintedClouds" in2="SourceGraphic" operator="in" result="clippedClouds" />
+              <feBlend in="SourceGraphic" in2="clippedClouds" mode="multiply" />
+            </filter>
+            <filter id="flame-watercolor" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="4" seed="23" result="clouds" />
+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.96  0 0 0 0 0.48  0 0 0 0 0.14  0 0 0 0.42 0" result="warmClouds" />
+              <feComposite in="warmClouds" in2="SourceGraphic" operator="in" result="clippedClouds" />
+              <feBlend in="SourceGraphic" in2="clippedClouds" mode="multiply" />
+            </filter>
+          </defs>
+        </svg>
+        <div class="about__aura" aria-hidden="true"></div>
+        <div class="about__hobby" aria-hidden="true">
+          <span class="about__hobby-label">HOBBY</span>
+          <span class="about__wordmark">MUSIKA</span>
+        </div>
+        <figure class="about__portrait">
+          <img
+            class="about__portrait-shadow"
+            src="./assets/about/portrait-cutout.png"
+            alt=""
+            aria-hidden="true"
+            width="784"
+            height="910"
+            decoding="async"
+          />
+          <img
+            class="about__portrait-main"
+            src="./assets/about/portrait-cutout.png"
+            alt="Jeremiah Sabihon"
+            width="784"
+            height="910"
+            decoding="async"
+          />
+        </figure>
+      </div>
 
-      <div class="about__copy">
-        <h2 class="about__label" id="about-heading">About me</h2>
+      <!-- Center: warm golden bio card (Union 2119:231), flame emblem (2119:200), tilted ABOUT ME badge (2119:237) -->
+      <article class="about__bio-card">
+        <svg
+          class="about__bio-union"
+          viewBox="0 0 411 359.5"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M411 359.5H0V34.5H95.5C98.5 15 106.5 8 107.5 0C111 8 108.918 23.7011 117 34.5H411V359.5Z" />
+        </svg>
+        <div class="about__emblem" aria-hidden="true">
+          <img
+            class="about__flame"
+            src="./assets/about/flame-emblem.svg"
+            alt=""
+            width="128"
+            height="186"
+            decoding="async"
+          />
+        </div>
+        <h2 class="about__badge" id="about-heading">
+          <svg
+            class="about__badge-bg"
+            viewBox="0 0 104.5 26"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M12 0H104.5L99 26H0L12 0Z" />
+          </svg>
+          <span class="about__badge-text">About me</span>
+        </h2>
 
         <div class="about__bio">
-          <!-- TODO: the opening sentence was elided from the Figma response;
-               paste it in and delete this comment. -->
+          <p>
+            A multimedia creator and developer passionate about crafting visuals across Video
+            Editing, Layout Design, and Brand Merch like t-shirts and lanyards, alongside building
+            Web and Mobile applications.
+          </p>
           <p>
             My creative journey started back in senior high school, driven by curiosity about how
             compelling, relatable visual design works and why its visual language connects with
@@ -237,24 +322,109 @@
             framing, pacing, typography, and mood from them as fuel for my own creative direction.
           </p>
         </div>
-      </div>
+      </article>
 
-      <div class="roles">
-        <p class="roles__title">Versatile</p>
-        <ul class="roles__list">
-          <li>Mobile development</li>
-          <li>Video editor</li>
-          <li>Motion graphics designer</li>
-          <li>Music producer</li>
-          <li>Web and visual storyteller</li>
-        </ul>
-        <span class="roles__scrollbar" aria-hidden="true"><span class="roles__thumb"></span></span>
+      <!-- Right: 3-card interactive skill shuffle deck (Figma nodes 2081:548, 2081:549, 2081:551) -->
+      <div class="skill-deck" id="skill-deck" role="region" aria-label="Core creative and technical skills">
+        <p class="sr-only" id="skill-deck-status" role="status" aria-live="polite"></p>
+        <div class="skill-deck__stage">
+          <button
+            type="button"
+            class="skill-card skill-card--web"
+            data-skill-index="0"
+            data-slot="front"
+            aria-pressed="true"
+          >
+            <span class="skill-card__body">
+              <span class="skill-card__title">Web &amp; Mobile Development</span>
+              <span class="skill-card__desc">
+                Minimalist, responsive interfaces built for web and mobile platforms.
+              </span>
+            </span>
+            <span class="skill-card__art skill-card__art--web" aria-hidden="true">
+              <span class="skill-art__android-top">
+                <img src="./assets/about/web-ellipse-1.svg" alt="" width="40" height="20" />
+                <img class="skill-art__eyes" src="./assets/about/web-group-14.svg" alt="" width="24" height="5" />
+              </span>
+              <span class="skill-art__www-bot">
+                <img src="./assets/about/web-ellipse-2.svg" alt="" width="40" height="20" />
+                <span class="skill-art__www-text">www</span>
+                <img class="skill-art__dots" src="./assets/about/web-group-15.svg" alt="" width="24" height="5" />
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="skill-card skill-card--brand"
+            data-skill-index="1"
+            data-slot="back-left"
+            aria-pressed="false"
+          >
+            <span class="skill-card__body">
+              <span class="skill-card__title">Layout &amp; Brand Merch</span>
+              <span class="skill-card__desc">
+                Poster design, print layouts, apparel graphics, and t-shirts.
+              </span>
+            </span>
+            <span class="skill-card__art skill-card__art--brand" aria-hidden="true">
+              <img class="skill-art__brand-top" src="./assets/about/brand-top.svg" alt="" width="21" height="18" />
+              <img class="skill-art__brand-main" src="./assets/about/brand-main.svg" alt="" width="40" height="78" />
+              <span class="skill-art__brand-pill"></span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="skill-card skill-card--video"
+            data-skill-index="2"
+            data-slot="back-right"
+            aria-pressed="false"
+          >
+            <span class="skill-card__body">
+              <span class="skill-card__title">Video Editing</span>
+              <span class="skill-card__desc">
+                Rhythm-driven cuts, motion pacing, color grading, and narrative reels.
+              </span>
+            </span>
+            <span class="skill-card__art skill-card__art--video" aria-hidden="true">
+              <span class="timeline-col timeline-col--1">
+                <i style="--h:11%;--c:#222c9d"></i>
+                <i style="--h:20%;--c:#222c9d"></i>
+                <i style="--h:30%;--c:#6e4747"></i>
+                <i style="--h:26%;--c:#417b90"></i>
+              </span>
+              <span class="timeline-col timeline-col--2">
+                <i style="--h:11%;--c:#476e53"></i>
+                <i style="--h:27%;--c:#741d6b"></i>
+                <i style="--h:24%;--c:#222c9d"></i>
+                <i style="--h:31%;--c:#476e53"></i>
+              </span>
+              <span class="timeline-col timeline-col--3">
+                <i style="--h:100%;--c:#881554"></i>
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <div class="skill-deck__controls">
+          <button type="button" class="skill-deck__btn" id="skill-prev" aria-label="Previous skill card">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+          <span class="skill-deck__hint" id="skill-deck-counter">1 / 3 &middot; Click card to cycle</span>
+          <button type="button" class="skill-deck__btn" id="skill-next" aria-label="Next skill card">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
 
-    <!-- One sentence, split into three groups so space-between can anchor it
-         to both edges with the middle words filling the gap. -->
-    <p class="creed">
+    <!-- Closing creed bar sits behind the portrait cutout (z-index 2 vs portrait z-index 4) -->
+    <p class="creed" aria-label="I build simple and engaging visuals">
       <span class="creed__start">I build</span>
       <span class="creed__mid">simple and</span>
       <span class="creed__end">engaging visuals</span>
@@ -393,12 +563,36 @@
 
         <p class="contact-form__status" id="contact-form-status" role="status" aria-live="polite"></p>
 
-        <div class="contact-form__actions">
-          <button type="submit" class="cta-btn cta-btn--submit" id="contact-submit">
-            <span class="cta-btn__label stagger-text" data-text="Send message" data-stagger-kind="button">
-              Send message
-            </span>
-          </button>
+        <div class="contact-form__direct">
+          <div class="contact-direct__links">
+            <button
+              type="button"
+              class="contact-pill"
+              id="contact-copy-email"
+              data-email="jeremiahsabihon057@gmail.com"
+            >
+              <span>jeremiahsabihon057@gmail.com</span>
+              <span class="contact-pill__tag" id="contact-copy-label">Copy</span>
+            </button>
+            <a
+              class="contact-pill"
+              href="https://github.com/tellmemaya25-lang"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>GitHub</span>
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M7 17L17 7M7 7h10v10" />
+              </svg>
+            </a>
+          </div>
+          <div class="contact-form__actions">
+            <button type="submit" class="cta-btn cta-btn--submit" id="contact-submit">
+              <span class="cta-btn__label stagger-text" data-text="Send message" data-stagger-kind="button">
+                Send message
+              </span>
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -406,6 +600,6 @@
 
   <!-- GSAP 3.12.5 bundled locally with CDN fallback handled in main.js -->
   <script src="./js/vendor/gsap.min.js" defer></script>
-  <script src="./js/main.js?v=18" defer></script>
+  <script src="./js/main.js?v=24" defer></script>
 </body>
 </html>
