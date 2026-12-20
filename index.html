@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Jeremiah Sabihon — Multimedia Creative and Developer portfolio." />
-  <title>Jeremiah Sabihon — Multimedia Creative and Developer</title>
+  <meta name="description" content="Jeremiah Sabihon | Multimedia Creative and Developer portfolio." />
+  <title>Jeremiah Sabihon | Multimedia Creative and Developer</title>
   <link rel="icon" type="image/png" href="./assets/icon_logo.png" />
   <link
     rel="preload"
@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=59" />
+  <link rel="stylesheet" href="./css/styles.css?v=108" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -33,7 +33,7 @@
   <!-- Top-left pill navigation -->
   <header class="site-header">
     <nav class="nav-pill" aria-label="Primary navigation">
-      <a href="#top" class="nav-brand" id="nav-brand" aria-label="Jeremiah Sabihon — Home">
+      <a href="#top" class="nav-brand" id="nav-brand" aria-label="Jeremiah Sabihon, Home">
         <img
           src="./assets/icon_logo.png"
           alt=""
@@ -46,13 +46,13 @@
 
       <ul class="nav-list">
         <li>
-          <a href="#about" class="nav-link stagger-text" data-nav="about" data-text="About">
-            About
+          <a href="#works" class="nav-link stagger-text" data-nav="works" data-text="Works">
+            Works
           </a>
         </li>
         <li>
-          <a href="#works" class="nav-link stagger-text" data-nav="works" data-text="Works">
-            Works
+          <a href="#about" class="nav-link stagger-text" data-nav="about" data-text="About">
+            About
           </a>
         </li>
         <li>
@@ -178,8 +178,8 @@
         <img class="deck-card__poster" src="./assets/works/flicker.jpg" alt="" width="760" height="1140" decoding="async" />
         <span class="deck-card__label" aria-hidden="true">Poster design</span>
       </button>
-      <button type="button" class="deck-card deck-card--2" data-index="1" aria-label="Video editing — Sungsong" aria-pressed="false">
-        <img class="deck-card__poster" src="./assets/works/sungsong.jpg" alt="" width="760" height="1140" decoding="async" />
+      <button type="button" class="deck-card deck-card--2" data-index="1" aria-label="Video editing — Showreel" aria-pressed="false">
+        <video class="deck-card__poster" src="./assets/works/video-editing.mp4" poster="./assets/works/sungsong.jpg" muted loop playsinline preload="metadata"></video>
         <span class="deck-card__label" aria-hidden="true">Video editing</span>
       </button>
       <button type="button" class="deck-card deck-card--3" data-index="2" aria-label="Photography — Mr and Ms CCS Week, Gryffindor" aria-pressed="false">
@@ -188,15 +188,16 @@
              her mouth (the mockup had it on the chest), and centred in the strip.
              Decorative — the button's aria-label already names the discipline — and it
              fades out as soon as any strip opens. See .deck-card__tag in styles.css. -->
-        <img class="deck-card__tag" src="./assets/hover-me.png" alt="" width="174" height="74" decoding="async" aria-hidden="true" />
+        <img class="deck-card__tag deck-card__tag--desktop" src="./assets/hover-me.png" alt="" width="174" height="74" decoding="async" aria-hidden="true" />
+        <span class="deck-card__tag deck-card__tag--touch" aria-hidden="true">CLICK ME</span>
         <span class="deck-card__label" aria-hidden="true">Photography</span>
       </button>
       <button type="button" class="deck-card deck-card--4" data-index="3" aria-label="Mobile development — Daymark" aria-pressed="false">
         <img class="deck-card__poster" src="./assets/works/daymark.jpg" alt="" width="600" height="1300" decoding="async" />
         <span class="deck-card__label" aria-hidden="true">Mobile dev</span>
       </button>
-      <button type="button" class="deck-card deck-card--5" data-index="4" aria-label="Web design — CCS Week sales dashboard" aria-pressed="false">
-        <img class="deck-card__poster" src="./assets/works/ccs-pos.jpg" alt="" width="600" height="1300" decoding="async" />
+      <button type="button" class="deck-card deck-card--5" data-index="4" data-wide="true" aria-label="Web design — Interactive showcase" aria-pressed="false">
+        <video class="deck-card__poster" src="./assets/works/web-design.mp4" poster="./assets/works/ccs-pos.jpg" muted loop playsinline preload="metadata"></video>
         <span class="deck-card__label" aria-hidden="true">Web design</span>
       </button>
     </section>
@@ -224,9 +225,9 @@
         <svg class="sr-only" aria-hidden="true" focusable="false">
           <defs>
             <filter id="musika-grain" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
-              <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" seed="7" result="noise" />
-              <feDisplacementMap in="SourceGraphic" in2="noise" scale="5.5" xChannelSelector="R" yChannelSelector="G" result="displaced" />
-              <feGaussianBlur in="displaced" stdDeviation="0.45" />
+              <feTurbulence type="fractalNoise" baseFrequency="0.92" numOctaves="3" seed="7" result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.8" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+              <feGaussianBlur in="displaced" stdDeviation="0.35" />
             </filter>
             <filter id="hobby-grain" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
               <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="2" seed="11" result="noise" />
@@ -239,10 +240,16 @@
               <feBlend in="SourceGraphic" in2="clippedClouds" mode="multiply" />
             </filter>
             <filter id="flame-watercolor" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
-              <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="4" seed="23" result="clouds" />
-              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.96  0 0 0 0 0.48  0 0 0 0 0.14  0 0 0 0.42 0" result="warmClouds" />
+              <feTurbulence type="fractalNoise" baseFrequency="0.058" numOctaves="4" seed="23" result="clouds" />
+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.94  0 0 0 0 0.42  0 0 0 0 0.08  0 0 0 0.64 0" result="warmClouds" />
               <feComposite in="warmClouds" in2="SourceGraphic" operator="in" result="clippedClouds" />
               <feBlend in="SourceGraphic" in2="clippedClouds" mode="multiply" />
+            </filter>
+            <filter id="aura-grain" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.95" numOctaves="4" seed="31" result="grain" />
+              <feColorMatrix in="grain" type="matrix" values="0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0 0 0 0.62 0" result="monoGrain" />
+              <feComposite in="monoGrain" in2="SourceGraphic" operator="in" result="clippedGrain" />
+              <feBlend in="SourceGraphic" in2="clippedGrain" mode="soft-light" />
             </filter>
           </defs>
         </svg>
@@ -254,7 +261,7 @@
         <figure class="about__portrait">
           <img
             class="about__portrait-shadow"
-            src="./assets/about/portrait-cutout.png"
+            src="./assets/about/portrait-cutout.png?v=2"
             alt=""
             aria-hidden="true"
             width="784"
@@ -263,7 +270,7 @@
           />
           <img
             class="about__portrait-main"
-            src="./assets/about/portrait-cutout.png"
+            src="./assets/about/portrait-cutout.png?v=2"
             alt="Jeremiah Sabihon"
             width="784"
             height="910"
@@ -275,13 +282,22 @@
       <!-- Center: warm golden bio card (Union 2119:231), flame emblem (2119:200), tilted ABOUT ME badge (2119:237) -->
       <article class="about__bio-card">
         <svg
-          class="about__bio-union"
+          class="about__bio-union about__bio-union--top"
           viewBox="0 0 411 359.5"
           preserveAspectRatio="none"
           aria-hidden="true"
           focusable="false"
         >
-          <path d="M411 359.5H0V34.5H95.5C98.5 15 106.5 8 107.5 0C111 8 108.918 23.7011 117 34.5H411V359.5Z" />
+          <path d="M411 359.5H0V34.5H45.5C48.5 15 56.5 8 57.5 0C61 8 58.918 23.7011 67 34.5H411V359.5Z" />
+        </svg>
+        <svg
+          class="about__bio-union about__bio-union--left"
+          viewBox="0 0 445.5 325"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M34.5 0H445.5V325H34.5V122C23.7 113.9 8 116 0 112.5C8 111.5 15 103.5 34.5 100.5V0Z" />
         </svg>
         <div class="about__emblem" aria-hidden="true">
           <img
@@ -318,7 +334,7 @@
             people.
           </p>
           <p>
-            Outside of client work and code, I love watching movies and anime &mdash; pulling
+            Outside of client work and code, I love watching movies and anime, pulling
             framing, pacing, typography, and mood from them as fuel for my own creative direction.
           </p>
         </div>
@@ -333,25 +349,17 @@
             class="skill-card skill-card--web"
             data-skill-index="0"
             data-slot="front"
+            aria-label="Web and Mobile Development"
             aria-pressed="true"
           >
-            <span class="skill-card__body">
-              <span class="skill-card__title">Web &amp; Mobile Development</span>
-              <span class="skill-card__desc">
-                Minimalist, responsive interfaces built for web and mobile platforms.
-              </span>
-            </span>
-            <span class="skill-card__art skill-card__art--web" aria-hidden="true">
-              <span class="skill-art__android-top">
-                <img src="./assets/about/web-ellipse-1.svg" alt="" width="40" height="20" />
-                <img class="skill-art__eyes" src="./assets/about/web-group-14.svg" alt="" width="24" height="5" />
-              </span>
-              <span class="skill-art__www-bot">
-                <img src="./assets/about/web-ellipse-2.svg" alt="" width="40" height="20" />
-                <span class="skill-art__www-text">www</span>
-                <img class="skill-art__dots" src="./assets/about/web-group-15.svg" alt="" width="24" height="5" />
-              </span>
-            </span>
+            <img
+              class="skill-card__svg"
+              src="./assets/about/cards/web.svg"
+              alt="Web and Mobile Development"
+              width="215"
+              height="228"
+              decoding="async"
+            />
           </button>
 
           <button
@@ -359,19 +367,17 @@
             class="skill-card skill-card--brand"
             data-skill-index="1"
             data-slot="back-left"
+            aria-label="Layout and Brand Merch"
             aria-pressed="false"
           >
-            <span class="skill-card__body">
-              <span class="skill-card__title">Layout &amp; Brand Merch</span>
-              <span class="skill-card__desc">
-                Poster design, print layouts, apparel graphics, and t-shirts.
-              </span>
-            </span>
-            <span class="skill-card__art skill-card__art--brand" aria-hidden="true">
-              <img class="skill-art__brand-top" src="./assets/about/brand-top.svg" alt="" width="21" height="18" />
-              <img class="skill-art__brand-main" src="./assets/about/brand-main.svg" alt="" width="40" height="78" />
-              <span class="skill-art__brand-pill"></span>
-            </span>
+            <img
+              class="skill-card__svg"
+              src="./assets/about/cards/brand.svg"
+              alt="Layout and Brand Merch"
+              width="210"
+              height="231"
+              decoding="async"
+            />
           </button>
 
           <button
@@ -379,31 +385,17 @@
             class="skill-card skill-card--video"
             data-skill-index="2"
             data-slot="back-right"
+            aria-label="Video Editing"
             aria-pressed="false"
           >
-            <span class="skill-card__body">
-              <span class="skill-card__title">Video Editing</span>
-              <span class="skill-card__desc">
-                Rhythm-driven cuts, motion pacing, color grading, and narrative reels.
-              </span>
-            </span>
-            <span class="skill-card__art skill-card__art--video" aria-hidden="true">
-              <span class="timeline-col timeline-col--1">
-                <i style="--h:11%;--c:#222c9d"></i>
-                <i style="--h:20%;--c:#222c9d"></i>
-                <i style="--h:30%;--c:#6e4747"></i>
-                <i style="--h:26%;--c:#417b90"></i>
-              </span>
-              <span class="timeline-col timeline-col--2">
-                <i style="--h:11%;--c:#476e53"></i>
-                <i style="--h:27%;--c:#741d6b"></i>
-                <i style="--h:24%;--c:#222c9d"></i>
-                <i style="--h:31%;--c:#476e53"></i>
-              </span>
-              <span class="timeline-col timeline-col--3">
-                <i style="--h:100%;--c:#881554"></i>
-              </span>
-            </span>
+            <img
+              class="skill-card__svg"
+              src="./assets/about/cards/editing.svg"
+              alt="Video Editing"
+              width="195"
+              height="228"
+              decoding="async"
+            />
           </button>
         </div>
 
@@ -423,13 +415,114 @@
       </div>
     </div>
 
-    <!-- Closing creed bar sits behind the portrait cutout (z-index 2 vs portrait z-index 4) -->
-    <p class="creed" aria-label="I build simple and engaging visuals">
-      <span class="creed__start">I build</span>
-      <span class="creed__mid">simple and</span>
-      <span class="creed__end">engaging visuals</span>
-    </p>
+    <!-- Closing creed bar sits behind the portrait cutout (z-index 2 vs portrait z-index 5) -->
+    <div class="creed" aria-label="I build simple and engaging visuals">
+      <div class="creed__track" id="creed-track">
+        <div class="creed__group">
+          <span class="creed__item">I build simple and engaging visuals</span>
+          <span class="creed__sep" aria-hidden="true">&bull;</span>
+          <span class="creed__item">I build simple and engaging visuals</span>
+          <span class="creed__sep" aria-hidden="true">&bull;</span>
+        </div>
+        <div class="creed__group" aria-hidden="true">
+          <span class="creed__item">I build simple and engaging visuals</span>
+          <span class="creed__sep">&bull;</span>
+          <span class="creed__item">I build simple and engaging visuals</span>
+          <span class="creed__sep">&bull;</span>
+        </div>
+      </div>
+    </div>
   </section>
+
+  <!-- Dev Stack & Multimedia Creative Software Marquee Section -->
+  <section class="stack-section" id="stack" aria-label="Developer stack and creative software">
+    <div class="stack-block">
+      <div class="stack-block__header">
+        <h2 class="stack-block__label">Dev Stack</h2>
+      </div>
+      <div class="stack-marquee">
+        <div class="stack-marquee__track" id="stack-track-dev">
+          <div class="stack-marquee__group">
+            <span class="stack-item" style="--brand-bg:#ff2d20;--brand-fg:#ffffff"><span class="stack-badge stack-badge--outline">LV</span><span>Laravel</span></span>
+            <span class="stack-item" style="--brand-bg:#4479a1;--brand-fg:#ffffff"><span class="stack-badge stack-badge--outline">SQL</span><span>MySQL</span></span>
+            <span class="stack-item" style="--brand-fg:#06b6d4"><span class="stack-badge stack-badge--icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 6c-2.67 0-4.33 1.33-5 4 1-1.33 2.17-1.83 3.5-1.5.76.19 1.31.74 1.91 1.35.98 1 2.09 2.15 4.59 2.15 2.67 0 4.33-1.33 5-4-1 1.33-2.17 1.83-3.5 1.5-.76-.19-1.31-.74-1.91-1.35C15.61 7.15 14.5 6 12 6zm-5 6c-2.67 0-4.33 1.33-5 4 1-1.33 2.17-1.83 3.5-1.5.76.19 1.31.74 1.91 1.35.98 1 2.09 2.15 4.59 2.15 2.67 0 4.33-1.33 5-4-1 1.33-2.17 1.83-3.5 1.5-.76-.19-1.31-.74-1.91-1.35C10.61 13.15 9.5 12 7 12z"/></svg></span><span>Tailwind CSS</span></span>
+            <span class="stack-item" style="--brand-fg:#42b883"><span class="stack-badge stack-badge--icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M2 3h4l6 10.4L18 3h4L12 20.3 2 3zm5.2 0h3.1L12 6l1.7-3h3.1L12 11.4 7.2 3z"/></svg></span><span>Vue.js</span></span>
+            <span class="stack-item" style="--brand-fg:#00b4d8"><span class="stack-badge stack-badge--icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(120 12 12)"/></svg></span><span>React</span></span>
+            <span class="stack-item" style="--brand-bg:#f7df1e;--brand-fg:#1a1717"><span class="stack-badge stack-badge--square">JS</span><span>JavaScript</span></span>
+            <span class="stack-item" style="--brand-bg:#777bb4;--brand-fg:#ffffff"><span class="stack-badge stack-badge--pill">php</span><span>PHP</span></span>
+          </div>
+          <div class="stack-marquee__group" aria-hidden="true">
+            <span class="stack-item" style="--brand-bg:#ff2d20;--brand-fg:#ffffff"><span class="stack-badge stack-badge--outline">LV</span><span>Laravel</span></span>
+            <span class="stack-item" style="--brand-bg:#4479a1;--brand-fg:#ffffff"><span class="stack-badge stack-badge--outline">SQL</span><span>MySQL</span></span>
+            <span class="stack-item" style="--brand-fg:#06b6d4"><span class="stack-badge stack-badge--icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 6c-2.67 0-4.33 1.33-5 4 1-1.33 2.17-1.83 3.5-1.5.76.19 1.31.74 1.91 1.35.98 1 2.09 2.15 4.59 2.15 2.67 0 4.33-1.33 5-4-1 1.33-2.17 1.83-3.5 1.5-.76-.19-1.31-.74-1.91-1.35C15.61 7.15 14.5 6 12 6zm-5 6c-2.67 0-4.33 1.33-5 4 1-1.33 2.17-1.83 3.5-1.5.76.19 1.31.74 1.91 1.35.98 1 2.09 2.15 4.59 2.15 2.67 0 4.33-1.33 5-4-1 1.33-2.17 1.83-3.5 1.5-.76-.19-1.31-.74-1.91-1.35C10.61 13.15 9.5 12 7 12z"/></svg></span><span>Tailwind CSS</span></span>
+            <span class="stack-item" style="--brand-fg:#42b883"><span class="stack-badge stack-badge--icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M2 3h4l6 10.4L18 3h4L12 20.3 2 3zm5.2 0h3.1L12 6l1.7-3h3.1L12 11.4 7.2 3z"/></svg></span><span>Vue.js</span></span>
+            <span class="stack-item" style="--brand-fg:#00b4d8"><span class="stack-badge stack-badge--icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(120 12 12)"/></svg></span><span>React</span></span>
+            <span class="stack-item" style="--brand-bg:#f7df1e;--brand-fg:#1a1717"><span class="stack-badge stack-badge--square">JS</span><span>JavaScript</span></span>
+            <span class="stack-item" style="--brand-bg:#777bb4;--brand-fg:#ffffff"><span class="stack-badge stack-badge--pill">php</span><span>PHP</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack-block">
+      <div class="stack-block__header">
+        <h2 class="stack-block__label">Multimedia and Creative Software</h2>
+      </div>
+      <div class="stack-marquee">
+        <div class="stack-marquee__track" id="stack-track-creative">
+          <div class="stack-marquee__group">
+            <span class="stack-item" style="--brand-bg:#001e36;--brand-fg:#31a8ff"><span class="stack-badge stack-badge--adobe">Ps</span><span>Photoshop</span></span>
+            <span class="stack-item" style="--brand-bg:#330000;--brand-fg:#ff9a00"><span class="stack-badge stack-badge--adobe">Ai</span><span>Illustrator</span></span>
+            <span class="stack-item" style="--brand-bg:#001e36;--brand-fg:#31a8ff"><span class="stack-badge stack-badge--adobe">Lr</span><span>Lightroom</span></span>
+            <span class="stack-item" style="--brand-bg:#00005b;--brand-fg:#9999ff"><span class="stack-badge stack-badge--adobe">Pr</span><span>Premiere Pro</span></span>
+            <span class="stack-item" style="--brand-bg:#00005b;--brand-fg:#9999ff"><span class="stack-badge stack-badge--adobe">Ae</span><span>After Effects</span></span>
+          </div>
+          <div class="stack-marquee__group" aria-hidden="true">
+            <span class="stack-item" style="--brand-bg:#001e36;--brand-fg:#31a8ff"><span class="stack-badge stack-badge--adobe">Ps</span><span>Photoshop</span></span>
+            <span class="stack-item" style="--brand-bg:#330000;--brand-fg:#ff9a00"><span class="stack-badge stack-badge--adobe">Ai</span><span>Illustrator</span></span>
+            <span class="stack-item" style="--brand-bg:#001e36;--brand-fg:#31a8ff"><span class="stack-badge stack-badge--adobe">Lr</span><span>Lightroom</span></span>
+            <span class="stack-item" style="--brand-bg:#00005b;--brand-fg:#9999ff"><span class="stack-badge stack-badge--adobe">Pr</span><span>Premiere Pro</span></span>
+            <span class="stack-item" style="--brand-bg:#00005b;--brand-fg:#9999ff"><span class="stack-badge stack-badge--adobe">Ae</span><span>After Effects</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack-section__footer">
+      <button type="button" class="stack-pause-btn" id="stack-pause-btn" aria-pressed="false">
+        <svg class="stack-pause-icon stack-pause-icon--pause" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        <svg class="stack-pause-icon stack-pause-icon--play" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
+        <span id="stack-pause-label">PAUSE</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Editorial Footer -->
+  <footer class="site-footer" aria-label="Footer">
+    <div class="site-footer__dots" aria-hidden="true"></div>
+    <div class="site-footer__inner">
+      <a class="site-footer__email" href="mailto:jeremiahsabihon057@gmail.com">
+        jeremiahsabihon057@gmail.com
+      </a>
+      <div class="site-footer__links">
+        <a href="https://github.com/tellmemaya25-lang" target="_blank" rel="noopener noreferrer">
+          <span>GitHub</span>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
+        </a>
+        <button type="button" class="site-footer__contact-trigger" id="footer-contact-btn">
+          <span>Contact</span>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
+        </button>
+      </div>
+      <div class="site-footer__bottom">
+        <p class="site-footer__copy">&copy; 2026 Jeremiah Sabihon</p>
+        <button type="button" class="site-footer__top" id="footer-back-to-top">
+          <span>Back to top</span>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </footer>
   </main>
 
   <!-- Full-poster lightbox, opened by ONE activation of a deck strip. Shows the SAME file the
@@ -452,6 +545,11 @@
            channel-split filter defs that drove it have been removed. -->
       <div class="lightbox__stage" id="poster-lightbox-stage">
         <img class="lightbox__img" id="poster-lightbox-img" src="" alt="" width="760" height="1140" decoding="async" />
+        <video class="lightbox__video" id="poster-lightbox-video" autoplay muted loop playsinline hidden></video>
+        <button type="button" class="lightbox__play" id="poster-lightbox-play" aria-label="Pause video" aria-pressed="false" hidden>
+          <svg class="lightbox__play-icon lightbox__play-icon--pause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          <svg class="lightbox__play-icon lightbox__play-icon--play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
+        </button>
         <span class="lightbox__defocus" aria-hidden="true"></span>
       </div>
       <figcaption class="lightbox__caption">
@@ -505,7 +603,7 @@
 
       <form class="contact-form" id="contact-form" novalidate>
         <p class="contact-form__lead">
-          Say hello to Jeremiah Sabihon — drop a message below.
+          Say hello to Jeremiah Sabihon and drop a message below.
         </p>
 
         <div class="contact-form__field">
@@ -598,8 +696,20 @@
     </div>
   </div>
 
-  <!-- GSAP 3.12.5 bundled locally with CDN fallback handled in main.js -->
+  <!-- Staggered 4-bar page transition overlay (About / Works navigation) -->
+  <div id="page-transition-grid" class="transition-grid" aria-hidden="true">
+    <div class="transition-block"></div>
+    <div class="transition-block"></div>
+    <div class="transition-block"></div>
+    <div class="transition-block"></div>
+  </div>
+  <div id="page-transition-text" class="transition-text" aria-hidden="true">
+    <p class="transition-heading" id="transition-heading"></p>
+  </div>
+
+  <!-- GSAP 3.12.5 + ScrollTrigger bundled locally with CDN fallback handled in main.js -->
   <script src="./js/vendor/gsap.min.js" defer></script>
-  <script src="./js/main.js?v=24" defer></script>
+  <script src="./js/vendor/ScrollTrigger.min.js" defer></script>
+  <script src="./js/main.js?v=47" defer></script>
 </body>
 </html>
