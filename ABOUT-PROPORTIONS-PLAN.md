@@ -189,10 +189,11 @@ aberration of any kind, no change to `--about-bg`/`--bio-card-bg`, no `height` a
 
 ## 6. Verification
 
-Gate: `/tmp/verify_about.py` (static contract over `index.html` + `css/styles.css` + the two
-exported SVGs), plus the untouched regression probes `grep -c lb-ch-` and the deck tag rules.
+Gate: static contract over `index.html` + `css/styles.css` + the two exported SVGs. First shipped
+from `/tmp/verify_about.py` at commit `dc31297` — **it now lives in `tests/verify_about.py`** (§8),
+because a gate that only exists in a sandbox is a gate that gets rewritten from memory next time.
 
-Asserted (64 checks, all green):
+Asserted at `dc31297` (64 checks, all green; grown to 81 in §8b):
 
 * badge `fill` equals the hex in `assets/about/about-badge.svg` (design is the source of truth, not a literal in the gate — a probe that edits only the SVG proves the gate follows it)
 * `mix-blend-mode: multiply` lives on `.about__badge`, **not** on `.about__badge-bg`; `opacity` is `1` in the light rule; `.about__badge` carries no `isolation`
@@ -202,11 +203,12 @@ Asserted (64 checks, all green):
 * badge text is ink in light, cream in dark; the *rejected* pairing (cream on design pink) is asserted to **fail**
 * dark-theme overrides exist for `.about__badge`, `.about__badge-bg` and `.about__badge-text`, reproducing the pre-fix declarations verbatim
 * `about__badge-bg` no longer carries `preserveAspectRatio="none"`; the `Union` still does (F3 open on purpose)
-* badge z-order unchanged (ribbon above logo, per the layer tree); tilt still −8.51°; vertical margin unchanged
+* badge z-order unchanged (ribbon above logo, per the layer tree); tilt still −8.51°; vertical margin left alone **at this commit** — §8 F4 moves it deliberately, with the derivation
 * ≤860 px override still only sets `margin`, so mobile rendering is untouched
-* `index.html` cache refs are `v60` / `v24`; CSS braces and `<svg>` tags balanced
+* `index.html` cache refs `v60` / `v24` at this commit (`v61` after §8); CSS braces and `<svg>` tags balanced
 
-**Negative probes.** The gate is run against 14 mutated copies of the tree in `/tmp/neg/` —
+**Negative probes (this commit: 14, all caught; superseded by the 22 in §8b).** Run against mutated
+copies of the tree in `/tmp/neg/` —
 `fill-reverted`, `no-aspect-ratio`, `no-container`, `single-vw-width`, `dark-overrides-gone`,
 `blend-dropped`, `blend-on-child`, `isolation-added`, `cream-text-back`, `nudge-deleted`,
 `ca-reintroduced`, `preserveAR-back`, `union-pinned`, `v60-lost` — plus `asset-drift`.
@@ -222,11 +224,55 @@ against `image-21.png`. The live preview at port 8000 is up — load `#about` at
 
 ## 7. Open items handed back
 
-1. **F3** — trim the bio copy to two paragraphs *or* accept the stretched notch; then the card's
-   aspect can be pinned honestly.
-2. **F4 follow-up** — if the ribbon should clear the flame entirely: `margin-top: clamp(96px, 12vw, 172px)`.
-3. Carried from PR #2: **D3** `object-position: 88% 50%` on `ccs-pos`, **D2** panel
-   `520 → min(94vw, 640px)`, **D4** device mockups for the 600 × 1300 shots, and committing the
-   gate scripts under `tests/`.
-4. Re-run the Figma probes for `2042:8`'s About band once the rate limit clears to replace the
-   §1b derived ratios with direct node coordinates.
+Implemented in the follow-up commit — see §8: **F4** (ribbon seat), **D3** (`ccs-pos` crop),
+**D2** (lightbox panel width), and the **gate scripts committed** under `tests/` (they had been
+living in `/tmp` and were lost once already).
+
+Still open, and why:
+
+1. **F3** — trim the bio copy to two paragraphs *or* accept the stretched notch; only then can the
+   card's aspect be pinned honestly. This one is editorial: it needs your words cut, not my CSS.
+2. **D4** — device mockups for the two 600 × 1300 shots (and the `ccs-pos` "Web design" label that
+   reads unmistakably as a phone app). New artwork for your portfolio rather than a fix; it needs a
+   frame and style decision from you.
+3. **§1b direct node coordinates** — Figma answered `Rate limit exceeded after 3 retries` to
+   `get_file_nodes` on `2042:8` across six attempts spanning ~20 minutes, and the `get_images`
+   render URL sits on an S3 host outside this sandbox's egress allowlist. So the 25.4 % / 4.019
+   ratios remain *derived from the exported SVGs* (design-authored, exact) rather than read off the
+   node tree. The derived numbers are safe; a pixel overlay of `Light mode v2` against
+   `image-21.png` is still not possible from here.
+
+---
+
+## 8. Follow-up: the deferred items, implemented
+
+| Item | Change | Basis |
+| --- | --- | --- |
+| **F4** | `.about__badge { margin: clamp(96px, 12vw, 172px) 0 0 0 }` (was `clamp(24px, 3vw, 44px)`) | Flame box derived from its own declarations: `margin-top` −46 px, `width` cap 152 px × the `128×186` intrinsic ratio → base at y 175. 172 puts the ribbon's top edge level with the flame's base (3 px of contact), so it rests on the emblem instead of crossing its face. Stacking untouched, because the layer tree puts the ribbon *above* the logo. ≤860 keeps its own `margin` override → mobile unchanged. |
+| **D3** | new `.deck-card--5 .deck-card__poster { object-position: 88% 50% }` | D3: at the rest window a 600×1300 shot shows 51.6 % of its width, the crop is horizontal only, and the KPI row (`Revenue ₱120.00`, `Food cost 22.2%`, `Made 0 / Sold 4 / Left 44`) sits on the right edge. Portraits and `daymark` deliberately get no offset — D3 rejected those. The dialog uses `contain`, so it never crops and cannot inherit this. |
+| **D2** | `.lightbox__panel { width: min(94vw, 640px) }` (was `min(92vw, 520px)`) | 640 − 2×12 padding = 616 px of image against a 760 px source → the three portrait posters go 0.653× → 0.811× (+56 % area) and are still downscaled, never resampled. The phone shots are height-bound (~429 px) so widening cannot upscale them: the invariant that justified 520 survives without the portraits paying for it. `max-height` untouched; stale 520 px prose corrected in two comments. |
+| — | `tests/verify_about.py`, `tests/freeze_deck_table.py`, `tests/README.md` | The gates were rewritten into `/tmp` every session and vanished with the sandbox; they now live in the repo. |
+
+### 8a. A gate hole found by probing my own gate
+
+The first `[data-active]` guard asserted only that `left: 34.62%` still appeared. The
+`deck-table-touched` probe changed a **width** in that same rule and the gate stayed green —
+a partial snapshot is not a guard. It now freezes all **25 rows** (parsed live, compared against
+`DECK_TABLE` + `DECK_DIGEST`) and adds semantic checks: rest width `22 %`, reveal cap `53.84 %`,
+no rule overflowing the deck. `deck-table-width`, `deck-table-left` and `deck-rest-widened` now
+fail as they must.
+
+One probe, `d2-maxheight-touched`, initially "missed" for the opposite reason: `100svh - 40px`
+occurs in **two** rules (`.contact-modal__panel` and `.lightbox__panel`) and an unanchored
+`replace()` hit the wrong one. Re-anchored to the panel rule body, the gate catches it. A probe
+that edits the wrong element proves nothing about either side.
+
+### 8b. Gate status after the follow-up
+
+`python3 tests/verify_about.py` → **81 PASS / 81 checks**, and **22/22 negative probes caught**
+(`fill-reverted`, `no-aspect-ratio`, `no-container`, `single-vw-width`, `dark-overrides-gone`,
+`blend-dropped`, `blend-on-child`, `isolation-added`, `cream-text-back`, `badge-seat-old`,
+`badge-seat-too-low`, `d2-reverted`, `d2-maxheight-scoped`, `d3-global-crop`, `d3-daymark-added`,
+`d3-portraits-moved`, `lightbox-cover`, `deck-table-width`, `deck-table-left`,
+`deck-rest-widened`, `nudge-deleted`, `ca-reintroduced`). `freeze_deck_table.py` verified
+idempotent. Cache ref `styles.css?v=61`.

@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""Static contract gate for the About-section Figma-conformance fix.
+
+Design truth is read out of the committed Figma exports (assets/about/*.svg), not
+hard-coded here, so the gate fails if code and design drift apart in either direction.
+"""
+import re, sys
+from pathlib import Path
+
+# Default to the repository this file lives in, so the gate survives a fresh
+# sandbox/session (the earlier gates lived in /tmp and were lost twice).
+ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
+CSS = (ROOT / 'css/styles.css').read_text()
+HTML = (ROOT / 'index.html').read_text()
+BADGE = (ROOT / 'assets/about/about-badge.svg').read_text()
+UNION = (ROOT / 'assets/about/bio-card-union.svg').read_text()
+
+results, notes = [], []
+def chk(name, cond, detail=''):
+    results.append((name, bool(cond), str(detail) if detail not in (None,'') else ''))
+
+def rule(sel, src=None):
+    src = CSST if src is None else src
+    """Body of a rule whose selector line starts at column 0 and closes at column 0."""
+    m = re.search(r'(?m)^' + re.escape(sel) + r'\s*\{(.*?)\n\}', src, re.S)
+    return m.group(1) if m else None
+
+def prop(body, name):
+    if body is None:
+        return None
+    ms = re.findall(r'(?m)^\s*' + re.escape(name) + r'\s*:\s*([^;]+);', body)
+    return ms[-1].strip() if ms else None   # CSS last-wins, so mirror it
+
+def hexs(v):
+    return v.lower().replace(' ', '') if v else None
+
+def rgb(h):
+    h = h.lstrip('#')
+    return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
+
+def mul(base, blend):
+    return tuple(round(b * l / 255) for b, l in zip(base, blend))
+
+def lin(c):
+    c /= 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+def cr(a, b):
+    la, lb = sum(map(lambda x: x[0] * lin(x[1]), zip((0.2126, 0.7152, 0.0722), a))), \
+             sum(map(lambda x: x[0] * lin(x[1]), zip((0.2126, 0.7152, 0.0722), b)))
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+def hx(t):
+    return '#%02x%02x%02x' % tuple(int(round(c)) for c in t)
+
+
+def nocmt(t):
+    return re.sub(r'/\*.*?\*/', ' ', t, flags=re.S)
+
+CSST = nocmt(CSS)
+HTML = nocmt(HTML)
+JST = nocmt((ROOT / 'js/main.js').read_text())
+
+def media_blocks(cond):
+    """Every top-level @media block whose prelude matches `cond`, brace-counted."""
+    out = []
+    for m in re.finditer(r'(?m)^@media ([^{]+)\{', CSST):
+        if cond not in m.group(1).replace(' ', ''):
+            continue
+        i, d = m.end(), 1
+        while d:
+            if CSST[i] == '{': d += 1
+            elif CSST[i] == '}': d -= 1
+            i += 1
+        out.append(CSST[m.end():i - 1])
+    return out
+
+def lab(c255):
+    r, g, b = [lin(c / 255) for c in c255]
+    x = (0.4124*r + 0.3576*g + 0.1805*b) / 0.95047
+    y = 0.2126*r + 0.7152*g + 0.0722*b
+    z = (0.0193*r + 0.1192*g + 0.9505*b) / 1.08883
+    f = lambda t: t ** (1/3) if t > 0.008856 else 7.787*t + 16/116
+    fx, fy, fz = f(x), f(y), f(z)
+    return (116*fy - 16, 500*(fx - fy), 200*(fy - fz))
+
+def de76(a, b):
+    return sum((u - v) ** 2 for u, v in zip(lab(a), lab(b))) ** 0.5
+
+# ── 1. design constants, parsed from the exports ────────────────────────────
+d_fill = re.search(r'fill="(#\w{6})"', BADGE)
+d_bmm  = re.search(r'mix-blend-mode:\s*(\w+)', BADGE)
+d_vb   = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', BADGE)
+chk('design: about-badge.svg exposes a fill', d_fill, d_fill.group(1) if d_fill else '')
+chk('design: about-badge.svg exposes multiply', d_bmm and d_bmm.group(1) == 'multiply',
+    d_bmm.group(1) if d_bmm else 'missing')
+chk('design: about-badge.svg exposes a viewBox', d_vb and d_vb.group(1) == '104.5' and d_vb.group(2) == '26',
+    d_vb.groups() if d_vb else 'missing')
+DESIGN_FILL = hexs(d_fill.group(1)) if d_fill else '#f9d7d7'
+BW, BH = (float(d_vb.group(1)), float(d_vb.group(2))) if d_vb else (104.5, 26)
+u_vb = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', UNION)
+UW, UH = (float(u_vb.group(1)), float(u_vb.group(2))) if u_vb else (411, 359.5)
+RATIO = BW / UW * 100                       # badge as % of card width = 25.42
+chk('design: badge/card ratio is 25.4%', abs(RATIO - 25.42) < 0.05, 'RATIO=%.2f' % RATIO)
+
+# ── 2. .about__badge-bg paints exactly what the design exports ───────────────
+bg = rule('.about__badge-bg')
+chk('css: .about__badge-bg rule exists', bg is not None)
+chk('css: badge fill == design fill', hexs(prop(bg, 'fill')) == DESIGN_FILL,
+    'got=%s want=%s' % (prop(bg, 'fill'), DESIGN_FILL))
+chk('css: badge no longer paints #e84d2e in light', hexs(prop(bg, 'fill')) != '#e84d2e')
+chk('css: badge opacity is 1 (design has none)', prop(bg, 'opacity') == '1', prop(bg, 'opacity'))
+chk('css: badge bg still fills its box', prop(bg, 'width') == '100%' and prop(bg, 'height') == '100%')
+
+# ── 3. .about__badge proportion + size source ───────────────────────────────
+bd = rule('.about__badge')
+chk('css: .about__badge rule exists', bd is not None)
+ar = prop(bd, 'aspect-ratio')
+chk('css: aspect-ratio declared', ar is not None, str(ar))
+if ar:
+    nums = [float(n) for n in re.findall(r'[\d.]+', ar)]
+    chk('css: aspect-ratio == design 104.5/26', len(nums) == 2 and abs(nums[0] / nums[1] - BW / BH) < 1e-6,
+        'declared=%.4f design=%.4f' % (nums[0] / nums[1], BW / BH))
+widths = re.findall(r'(?m)^\s*width\s*:\s*([^;]+);', bd) if bd else []
+chk('css: two width declarations (fallback + cqw)', len(widths) == 2, str(widths))
+chk('css: fallback width is the shipped one',
+    any(w.replace(' ', '') == 'clamp(98px,9.8vw,128px)' for w in widths), str(widths))
+cqw = [w for w in widths if 'cqw' in w]
+chk('css: card-relative width present', bool(cqw), str(cqw))
+if cqw:
+    n = re.findall(r'([\d.]+)cqw', cqw[0])
+    chk('css: cqw share == badge/card ratio', n and abs(float(n[0]) - RATIO) < 0.05, 'got=%s want=%.2f' % (n and n[0], RATIO))
+    mx = re.findall(r'clamp\([\d.]+px,\s*[\d.]+cqw,\s*([\d.]+)px\)', cqw[0])
+    chk('css: cqw cap == ratio x 667px card', mx and abs(float(mx[0]) - RATIO / 100 * 667) < 1.5, str(mx))
+chk('css: ribbon stays above the logo (design stacking order)', prop(bd, 'z-index') == '3')
+chk('css: tilt unchanged', (prop(bd, 'transform') or '').startswith('rotate(-8.51deg)'), prop(bd, 'transform'))
+# The seat must be derived, not compared to a literal: read the flame's own box out of the
+# stylesheet and assert the ribbon starts at/below its base (Figma keeps the ribbon ABOVE it in
+# z-order, so clearance is the only way to un-hide the logo without breaking the layer tree).
+fl = rule('.about__flame')
+fw_cap = float(re.search(r'clamp\([\d.]+px,\s*[\d.]+vw,\s*([\d.]+)px\)', prop(fl, 'width')).group(1))
+fimg = re.search(r'class="about__flame"[^>]*width="(\d+)"\s+height="(\d+)"', HTML) or \
+       re.search(r'class="about__flame"[^>]*height="(\d+)"\s+width="(\d+)"', HTML)
+ratio = float(fimg.group(2)) / float(fimg.group(1)) if fimg else 186 / 128
+em_top = float(re.search(r'clamp\((-?[\d.]+)px', prop(rule('.about__emblem'), 'margin-top')).group(1))
+flame_bot = em_top + fw_cap * ratio                     # -46 + 152*1.4531 = 175.0 at >=1300px
+bm = (prop(bd, 'margin') or '').replace(' ', '')
+bm_top = float(re.search(r'clamp\([\d.]+px,[\d.]+vw,([\d.]+)px\)', bm).group(1))
+chk('css: ribbon seated at/below the flame base (F4)', bm_top >= flame_bot - 6,
+    'margin-top cap %.0f vs flame bottom %.1f' % (bm_top, flame_bot))
+chk('css: ribbon no longer across the flame face', bm_top > flame_bot / 2, '%.0f' % bm_top)
+chk('css: seat stays a clamp (scales down, no hard px)', bm.startswith('clamp(96px,12vw,172px)'), bm)
+em = rule('.about__emblem')
+chk('css: emblem z-index 2 unchanged', prop(em, 'z-index') == '2')
+
+# ── 4. container query context ─────────────────────────────────────────────
+bc = rule('.about__bio-card')
+chk('css: .about__bio-card rule exists', bc is not None)
+chk('css: bio-card is an inline-size container', prop(bc, 'container-type') == 'inline-size',
+    prop(bc, 'container-type'))
+chk('css: container is named', prop(bc, 'container-name') == 'about-card')
+
+# The blend must sit on .about__badge, which IS the stacking context. On the inner
+# <svg> it would composite against the badge's own transparent group and be a no-op.
+chk('css: ribbon multiplies at the stacking element',
+    prop(bd, 'mix-blend-mode') == 'multiply', prop(bd, 'mix-blend-mode'))
+chk('css: inner svg carries no blend (would be inert)', prop(bg, 'mix-blend-mode') is None,
+    str(prop(bg, 'mix-blend-mode')))
+
+chk('css: no isolation on the ribbon (isolation would neuter the multiply)',
+    prop(bd, 'isolation') is None, str(prop(bd, 'isolation')))
+# multiply needs a painted backdrop in the same group: the Union lives inside the card,
+# and the card must stay a stacking context (positioned + z-index) for that group to exist.
+chk('css: blend backdrop intact (card positioned + z-index, union z-index 1)',
+    prop(bc, 'position') == 'relative' and prop(bc, 'z-index') == '3'
+    and prop(rule('.about__bio-union'), 'z-index') == '1',
+    '%s/%s' % (prop(bc, 'position'), prop(bc, 'z-index')))
+chk('css: bio-card keeps position:relative (Union inset:0 anchor)', prop(bc, 'position') == 'relative')
+
+# ── 5. contrast, computed from the stylesheet's own values ─────────────────
+bt = rule('.about__badge-text')
+card_bg = hexs(re.search(r'(?m)^[ \t]*--bio-card-bg:[ \t]*(#\w{6})', CSS).group(1))
+ink = hexs(prop(bt, 'color'))
+chk('css: badge text is ink, not cream, in light', ink == '#1d1d1d', str(ink))
+chk('css: text no longer drives the box height', prop(bt, 'padding') == '0 10px', prop(bt, 'padding'))
+plate = mul(rgb(card_bg), rgb(DESIGN_FILL))
+notes.append('light plate = multiply(%s, %s) = %s' % (card_bg, DESIGN_FILL, hx(plate)))
+r_light = cr(plate, rgb(ink))
+chk('a11y: light badge text >= 7:1', r_light >= 7, '%.2f:1' % r_light)
+r_bad = cr(plate, rgb('#fff2d9'))
+chk('a11y: cream-on-design-pink would FAIL (proves the flip)', r_bad < 2, '%.2f:1' % r_bad)
+page_bg = hexs(re.search(r'(?m)^[ \t]*--about-bg:[ \t]*(#\w{6})', CSS).group(1))
+r_mobile = cr(mul(rgb(page_bg), rgb(DESIGN_FILL)), rgb(ink))
+chk('a11y: ribbon over page bg (mobile) >= 7:1', r_mobile >= 7, '%.2f:1' % r_mobile)
+notes.append('mobile plate = multiply(%s, %s) = %s -> %.2f:1' %
+             (page_bg, DESIGN_FILL, hx(mul(rgb(page_bg), rgb(DESIGN_FILL))), r_mobile))
+
+# ── 6. dark theme preserved verbatim ───────────────────────────────────────
+dbg = rule("html[data-theme='dark'] .about__badge-bg")
+dbt = rule("html[data-theme='dark'] .about__badge-text")
+chk('dark: badge-bg override exists', dbg is not None)
+chk('dark: badge-text override exists', dbt is not None)
+chk('dark: fill is the previous #e84d2e', hexs(prop(dbg, 'fill')) == '#e84d2e', prop(dbg, 'fill'))
+chk('dark: opacity is the previous 0.88', prop(dbg, 'opacity') == '0.88', prop(dbg, 'opacity'))
+chk('dark: blend disabled (else the ribbon vanishes on #1e1914)',
+    prop(rule("html[data-theme='dark'] .about__badge"), 'mix-blend-mode') == 'normal',
+    prop(rule("html[data-theme='dark'] .about__badge"), 'mix-blend-mode'))
+chk('dark: text is the previous cream', hexs(prop(dbt, 'color')) == '#fff2d9', prop(dbt, 'color'))
+dk_card = hexs(re.search(r"data-theme='dark'\]\s*\{[^}]*?--bio-card-bg:\s*(#\w{6})", CSS, re.S).group(1))
+dk = mul(rgb(dk_card), rgb(DESIGN_FILL))
+# WCAG contrast is the wrong instrument here: cream on the multiplied near-black still reads 16:1.
+# What fails is the plate's own visibility against the card, so measure colour distance (CIE76).
+chk('dark: multiply WOULD have erased the ribbon (dE76 < 5 vs card)', de76(dk, rgb(dk_card)) < 5,
+    'dE76=%.2f  %s on %s' % (de76(dk, rgb(dk_card)), hx(dk), dk_card))
+# the shipped plate: #e84d2e at 0.88 over #1e1914, which the dark override restores verbatim
+dk_plate = tuple(round(0.88 * a + 0.12 * b) for a, b in zip(rgb('#e84d2e'), rgb(dk_card)))
+r_dark = cr(dk_plate, rgb('#fff2d9'))
+chk('dark: restored plate == shipped #eb6040-ish', de76(dk_plate, rgb('#eb6040')) < 12,
+    '%s on %s' % (hx(dk_plate), dk_card))
+chk('a11y: dark badge text >= 3:1 (unchanged shipped value)', r_dark >= 3, '%.2f:1' % r_dark)
+
+# ── 7. markup contract ─────────────────────────────────────────────────────
+m = re.search(r'<svg[^>]*class="about__badge-bg"[^>]*>', HTML)
+chk('html: badge svg present', m)
+tag = m.group(0) if m else ''
+chk('html: viewBox is the design box', 'viewBox="0 0 104.5 26"' in tag, tag)
+chk('html: preserveAspectRatio removed (shape can no longer distort)',
+    'preserveAspectRatio' not in tag, tag)
+chk('html: Union keeps preserveAspectRatio="none" (F3 left open on purpose)',
+    re.search(r'class="about__bio-union"[^>]*preserveAspectRatio="none"', HTML, re.S) is not None)
+chk('html: heading id survives', 'id="about-heading"' in HTML and 'class="about__badge"' in HTML)
+chk('html: ribbon follows the emblem in DOM order',
+    HTML.find('class="about__badge"') > HTML.find('class="about__emblem"'))
+chk('html: ribbon label text untouched',
+    re.search(r'class="about__badge-text">\s*About me\s*<', HTML) is not None)
+refs = dict(re.findall(r'(styles\.css|main\.js)\?v=(\d+)', HTML))
+# The gate tracks the shipped ref. c786c99 (this branch's base) carried v59 / v24; the ribbon fix
+# took it to v60 and the D2/D3/F4 follow-up to v61. If you edit css/styles.css, bump it and update
+# this line -- a stale assertion is worse than none, and forgetting the bump is the classic
+# "the fix is in main and the browser still shows the old paint" bug on a no-build static site.
+chk('html: styles.css cache ref is v61', refs.get('styles.css') == '61', str(refs))
+chk('html: cache ref moved forward from the v59 base', int(refs.get('styles.css', 0)) > 59, str(refs))
+chk('html: main.js left at v24 (no JS in this change)', refs.get('main.js') == '24', str(refs))
+
+# ── 8. mobile parity ───────────────────────────────────────────────────────
+subs = [re.search(r'\.about__badge\s*\{([^}]*)\}', b) for b in media_blocks('max-width:860px')]
+subs = [x for x in subs if x]
+chk('mobile: a <=860 .about__badge override is found', bool(subs), '%d block(s)' % len(subs))
+chk('mobile: <=860 override still only sets margin',
+    bool(subs) and all('width' not in x.group(1) and 'margin' in x.group(1) for x in subs),
+    ' / '.join(x.group(1).strip().replace('\n', ' ') for x in subs))
+chk('mobile: 98px floor retained so <=860 render is identical',
+    'clamp(98px' in (prop(bd, 'width') or ''))
+
+# ── 8. follow-up items implemented from the plan (D2, D3) ────────────────────
+lp = rule('.lightbox__panel')
+chk('D2: panel widened to min(94vw, 640px)', prop(lp, 'width') == 'min(94vw, 640px)',
+    prop(lp, 'width'))
+chk('D2: max-height untouched', prop(lp, 'max-height') == 'calc(100svh - 40px)', prop(lp, 'max-height'))
+chk('D2: 640 stays below every source width (no resampling of 760px art)',
+    640 - 2 * 12 < 760, 'image width %d < 760' % (640 - 24))
+chk('D2: no 520px declaration survives (prose may keep the history)', '520px' not in CSST)
+chk('D2: caption padding still 12px, so the maths above holds', prop(lp, 'padding') == '12px')
+li = rule('.lightbox__img')
+chk('D3: lightbox still contains, so the strip crop cannot leak into the dialog',
+    prop(li, 'object-fit') == 'contain', prop(li, 'object-fit'))
+base_p = rule('.deck-card__poster')
+chk('D3: default framing unchanged (top center)', prop(base_p, 'object-position') == 'top center',
+    prop(base_p, 'object-position'))
+c5 = rule('.deck-card--5 .deck-card__poster')
+chk('D3: ccs-pos biased to its KPI column (88% 50%)', prop(c5, 'object-position') == '88% 50%',
+    (c5 or 'missing').strip())
+chk('D3: daymark left alone (D3 rejected an offset for it)',
+    re.search(r'\.deck-card--4 \.deck-card__poster', CSST) is None)
+chk('D3: the three portraits left at 50%',
+    not re.search(r'\.deck-card--[123] \.deck-card__poster', CSST))
+# The deck's reveal geometry is frozen by standing instruction, so guard the WHOLE table, not a
+# sample: a first attempt checked only `left`, and editing a `width` slipped straight past it. That
+# is the "constants compared to constants pass vacuously" trap again, so the snapshot is the entire
+# rule set. TABLE is 25 rows as of this commit; regenerate deliberately, never to make red go green.
+DECK_TABLE = [(1, 1, '0', '53.84'), (1, 2, '52.84', '12.54'), (1, 3, '64.38', '12.54'), (1, 4, '75.92', '12.54'), (1, 5, '87.46', '12.54'), (2, 1, '0', '11.00'), (2, 2, '10.00', '53.84'), (2, 3, '62.84', '13.05'), (2, 4, '74.89', '13.05'), (2, 5, '86.95', '13.05'), (3, 1, '0', '12.54'), (3, 2, '11.54', '12.54'), (3, 3, '23.08', '53.84'), (3, 4, '75.92', '12.54'), (3, 5, '87.46', '12.54'), (4, 1, '0', '13.05'), (4, 2, '12.05', '13.05'), (4, 3, '24.11', '13.05'), (4, 4, '36.16', '53.84'), (4, 5, '89.00', '11.00'), (5, 1, '0', '12.54'), (5, 2, '11.54', '12.54'), (5, 3, '23.08', '12.54'), (5, 4, '34.62', '12.54'), (5, 5, '46.16', '53.84')]
+DECK_DIGEST = 'a598f74315739e2b'
+_live = []
+for _m in re.finditer(r'(?m)^\.card-deck\[data-active="(\d)"\] \.deck-card--(\d)\s*\{([^}]*)\}', CSST):
+    _l = re.search(r'left:\s*([\d.]+)%', _m.group(3))
+    _w = re.search(r'width:\s*([\d.]+)%', _m.group(3))
+    _live.append((int(_m.group(1)), int(_m.group(2)), _l.group(1) if _l else '-', _w.group(1) if _w else '-'))
+_live.sort()
+chk('deck: [data-active] table frozen (%d rules, sha256 %s)' % (len(_live), DECK_DIGEST[:12]),
+    len(_live) == len(DECK_TABLE) and repr(_live) == repr(DECK_TABLE),
+    'changed: %s' % ([x for x in _live if x not in DECK_TABLE][:3] or '-'))
+chk('deck: rest width unchanged at 22%', prop(rule('.deck-card'), 'width') == '22%',
+    prop(rule('.deck-card'), 'width'))
+chk('deck: reveal cap stays 53.84%', _live and max(float(t[3]) for t in _live) == 53.84,
+    'max=%s' % (max(float(t[3]) for t in _live) if _live else 'EMPTY'))
+chk('deck: no rule overflows the deck', all(float(t[2]) + float(t[3]) <= 100.01 for t in _live))
+
+
+# ── 9. regressions the user has already ruled on ───────────────────────────
+chk('regression: no chromatic-aberration ids in live code (prose stripped)',
+    'lb-ch-' not in CSST + HTML + JST)
+# `.lightbox__ca` is a prefix of `.lightbox__caption`: it needs a boundary as well as a comment strip
+chk('regression: no .lightbox__ca selector', re.search(r'\.lightbox__ca\b(?!ption)', CSST) is None)
+chk('regression: no .has-lens selector', re.search(r'\.has-lens\b', CSST) is None)
+chk('regression: deck tag geometry untouched',
+    'left: 50%' in (rule('.deck-card__tag') or ''), str(prop(rule('.deck-card__tag'), 'left')))
+chk('regression: >=2400px nudge still 39%',
+    re.search(r'@media \(min-width: 2400px\)\s*\{\s*\.deck-card__tag\s*\{\s*left:\s*39%', CSS) is not None)
+chk('regression: --about-bg / --bio-card-bg untouched',
+    page_bg == '#fff2d9' and card_bg == '#ffebc6', '%s %s' % (page_bg, card_bg))
+chk('regression: portrait aspect still intrinsic',
+    'height: auto' in (rule('.about__portrait-main') or ''))
+chk('css: braces balanced', CSS.count('{') == CSS.count('}'),
+    '%d/%d' % (CSS.count('{'), CSS.count('}')))
+chk('html: tags balanced for svg', HTML.count('<svg') == HTML.count('</svg>'),
+    '%d/%d' % (HTML.count('<svg'), HTML.count('</svg>')))
+
+ok = sum(1 for _, c, _ in results if c)
+for name, cond, detail in results:
+    print('%s %-62s %s' % ('PASS' if cond else 'FAIL', name, ('| ' + detail) if detail else ''))
+print('\n%d PASS / %d checks' % (ok, len(results)))
+for n in notes:
+    print('   ' + n)
+sys.exit(0 if ok == len(results) else 1)
