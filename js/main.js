@@ -13,6 +13,13 @@
   };
 
   const LOGO_SRC = './assets/icon_logo.png';
+  const CONTACT_CONFIG = Object.freeze({
+    recipientEmail: 'jeremiahsabihon057@gmail.com',
+    githubUrl: 'https://github.com/tellmemaya25-lang',
+    // Paste a free Web3Forms access_key (https://web3forms.com) tied to jeremiahsabihon057@gmail.com
+    // for direct in-page JSON POST delivery; when empty, opens a pre-filled mailto draft.
+    web3FormsAccessKey: '',
+  });
   const prefersReducedMotion = () =>
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1172,10 +1179,91 @@
           message: results.message.value,
         });
 
-        form.reset();
-        clearValidation();
-        status.textContent = `Thanks, ${payload.name}! Your message was captured in this static preview.`;
-        status.className = 'contact-form__status is-success';
+        const submitBtn = document.getElementById('contact-submit');
+        const openMailtoFallback = (reasonText) => {
+          const subject = encodeURIComponent(`Portfolio inquiry from ${payload.name}`);
+          const body = encodeURIComponent(
+            `Name: ${payload.name}\nEmail: ${payload.email}\n\n${payload.message}`
+          );
+          const mailtoUrl = `mailto:${CONTACT_CONFIG.recipientEmail}?subject=${subject}&body=${body}`;
+          window.location.href = mailtoUrl;
+          status.textContent =
+            reasonText ||
+            `Opening your email app addressed to ${CONTACT_CONFIG.recipientEmail}. You can also use Copy above.`;
+          status.className = 'contact-form__status is-success';
+        };
+
+        if (!CONTACT_CONFIG.web3FormsAccessKey) {
+          openMailtoFallback();
+          return;
+        }
+
+        if (submitBtn) submitBtn.disabled = true;
+        status.textContent = 'Sending message...';
+        status.className = 'contact-form__status';
+
+        window
+          .fetch('https://api.web3forms.com/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              access_key: CONTACT_CONFIG.web3FormsAccessKey,
+              subject: `Portfolio inquiry from ${payload.name}`,
+              name: payload.name,
+              email: payload.email,
+              message: payload.message,
+            }),
+          })
+          .then((res) => res.json())
+          .then((data) => {
+            if (data && data.success) {
+              form.reset();
+              clearValidation();
+              status.textContent = `Thanks, ${payload.name}! Your message was sent to ${CONTACT_CONFIG.recipientEmail}.`;
+              status.className = 'contact-form__status is-success';
+            } else {
+              openMailtoFallback(
+                `Direct send failed; opening your email app for ${CONTACT_CONFIG.recipientEmail} instead.`
+              );
+            }
+          })
+          .catch(() => {
+            openMailtoFallback(
+              `Network unavailable; opening your email app for ${CONTACT_CONFIG.recipientEmail} instead.`
+            );
+          })
+          .finally(() => {
+            if (submitBtn) submitBtn.disabled = false;
+          });
+      });
+    }
+
+    const copyBtn = document.getElementById('contact-copy-email');
+    const copyLabel = document.getElementById('contact-copy-label');
+    if (copyBtn && copyLabel) {
+      let copyTimer = null;
+      copyBtn.addEventListener('click', () => {
+        const email = copyBtn.dataset.email || CONTACT_CONFIG.recipientEmail;
+        const finishCopy = (ok) => {
+          copyLabel.textContent = ok ? 'Copied' : 'Copy failed';
+          if (status && ok) {
+            status.textContent = `Copied ${email} to clipboard.`;
+            status.className = 'contact-form__status is-success';
+          }
+          window.clearTimeout(copyTimer);
+          copyTimer = window.setTimeout(() => {
+            copyLabel.textContent = 'Copy';
+          }, 2000);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard
+            .writeText(email)
+            .then(() => finishCopy(true))
+            .catch(() => finishCopy(false));
+        } else {
+          finishCopy(false);
+        }
       });
     }
 
@@ -1183,15 +1271,161 @@
   }
 
   /**
+   * Initializes the 3-card interactive skill shuffle deck in the About section
+   * (Figma nodes 2081:548, 2081:549, 2081:551).
+   */
+  function initSkillDeck() {
+    const deck = document.getElementById('skill-deck');
+    if (!deck) return;
+
+    const cards = Array.from(deck.querySelectorAll('.skill-card'));
+    if (cards.length < 2) return;
+
+    const counterEl = document.getElementById('skill-deck-counter');
+    const statusEl = document.getElementById('skill-deck-status');
+    const prevBtn = document.getElementById('skill-prev');
+    const nextBtn = document.getElementById('skill-next');
+
+    const SLOTS = ['front', 'back-left', 'back-right'];
+    const POSES = {
+      front: { x: 0, y: 0, scale: 1, opacity: 1 },
+      'back-left': { x: -28, y: 24, scale: 0.96, opacity: 0.94 },
+      'back-right': { x: 22, y: -26, scale: 0.96, opacity: 0.92 },
+    };
+
+    // order[0] = front card index, order[1] = back-left, order[2] = back-right
+    let order = [0, 1, 2];
+
+    const render = (immediate) => {
+      const dur = immediate || prefersReducedMotion() ? 0 : 0.42;
+      order.forEach((cardIdx, slotIdx) => {
+        const card = cards[cardIdx];
+        const slot = SLOTS[slotIdx];
+        const pose = POSES[slot];
+        card.dataset.slot = slot;
+        card.setAttribute('aria-pressed', String(slot === 'front'));
+        window.gsap.to(card, {
+          x: pose.x,
+          y: pose.y,
+          scale: pose.scale,
+          opacity: pose.opacity,
+          duration: dur,
+          ease: 'power3.out',
+          overwrite: 'auto',
+        });
+      });
+
+      const activeCard = cards[order[0]];
+      const title = activeCard.querySelector('.skill-card__title')?.textContent?.trim() || '';
+      if (counterEl) {
+        counterEl.textContent = `${order[0] + 1} / ${cards.length} · Click card to cycle`;
+      }
+      if (!immediate && statusEl && title) {
+        statusEl.textContent = `Showing skill ${order[0] + 1} of ${cards.length}: ${title}`;
+      }
+    };
+
+    const promote = (targetIdx) => {
+      if (order[0] === targetIdx) {
+        order = [order[1], order[2], order[0]];
+      } else {
+        const rest = order.filter((i) => i !== targetIdx);
+        order = [targetIdx, ...rest];
+      }
+      render(false);
+    };
+
+    const step = (dir) => {
+      if (dir > 0) {
+        order = [order[1], order[2], order[0]];
+      } else {
+        order = [order[2], order[0], order[1]];
+      }
+      render(false);
+    };
+
+    const finePointer =
+      window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)');
+
+    cards.forEach((card, idx) => {
+      card.addEventListener('click', () => promote(idx));
+
+      card.addEventListener('mouseenter', () => {
+        if (!finePointer || !finePointer.matches || prefersReducedMotion()) return;
+        const slot = card.dataset.slot;
+        if (slot === 'back-left') {
+          window.gsap.to(card, { x: -38, y: 28, duration: 0.24, ease: 'power2.out', overwrite: 'auto' });
+        } else if (slot === 'back-right') {
+          window.gsap.to(card, { x: 32, y: -32, duration: 0.24, ease: 'power2.out', overwrite: 'auto' });
+        }
+      });
+
+      card.addEventListener('mouseleave', () => {
+        if (!finePointer || !finePointer.matches || prefersReducedMotion()) return;
+        const slot = card.dataset.slot;
+        if (slot && POSES[slot]) {
+          window.gsap.to(card, {
+            x: POSES[slot].x,
+            y: POSES[slot].y,
+            duration: 0.28,
+            ease: 'power2.out',
+            overwrite: 'auto',
+          });
+        }
+      });
+    });
+
+    if (prevBtn) prevBtn.addEventListener('click', () => step(-1));
+    if (nextBtn) nextBtn.addEventListener('click', () => step(1));
+
+    deck.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        step(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        step(-1);
+      }
+    });
+
+    render(true);
+  }
+
+  /**
    * Wires navigation links, brand logo micro-motion, CTA pill, and Escape key handling.
    */
   function initNavigation(deck, modal, lightbox) {
+    const header = document.querySelector('.site-header');
     const navLinks = Array.from(document.querySelectorAll('.nav-link'));
     const brand = document.getElementById('nav-brand');
     const brandImg = brand ? brand.querySelector('.nav-brand__img') : null;
     const contactCta = document.getElementById('contact-cta');
     const firstLine = document.querySelector('.hero-line--first');
     const secondLine = document.querySelector('.hero-line--second');
+
+    if (header) {
+      let lastScrollY = window.scrollY;
+      const syncScrollNav = () => {
+        const y = Math.max(0, window.scrollY);
+        const delta = y - lastScrollY;
+        header.classList.toggle('is-scrolled', y > 24);
+
+        const keepVisible =
+          y <= 64 ||
+          document.body.classList.contains('modal-open') ||
+          header.contains(document.activeElement);
+
+        if (keepVisible || delta < -6) {
+          header.classList.remove('is-hidden');
+        } else if (delta > 6 && y > 64) {
+          header.classList.add('is-hidden');
+        }
+        lastScrollY = y;
+      };
+      syncScrollNav();
+      window.addEventListener('scroll', syncScrollNav, { passive: true });
+      header.addEventListener('focusin', () => header.classList.remove('is-hidden'));
+    }
 
     const setActiveNav = (key) => {
       navLinks.forEach((link) => {
@@ -1297,6 +1531,7 @@
       if (navApi) navApi.clearActive();
     });
     initStaggerText();
+    initSkillDeck();
     navApi = initNavigation(deck, modal, lightbox);
   }
 
