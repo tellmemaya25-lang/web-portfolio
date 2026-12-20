@@ -160,6 +160,53 @@ moves so the choice gets re-read. The one-line alternative, if you want it:
 `blendMode SCREEN`), 8.75:1 over the flame, 3.53:1 over the plate.
 
 
+## 3b. Ask-32 — proportions, and the padding trap
+
+"Fix proportion" had no new attachment, so the target came from the node geometry: for each
+About element, compare its Figma offset **from the card's border box** against what the shipped
+CSS produces. The card (`2119:231`) is 411×359.5 units at (92, 63.5); the shipped
+`.about__bio-card` is 439 px wide at 1280 vw — derived by the gate from
+`--hero-margin-left: clamp(22px, 4.07vw, 76px)`, `--hero-margin-right: clamp(22px, 3.84vw, 72px)`,
+`gap: clamp(18px, 2.8vw, 44px)` and the `0.95fr / 1.25fr / 0.95fr` track, **not** typed: my first
+hand-computation said 419 px because I subtracted `.about__inner`'s `clamp(32px, 5vw, 68px)`,
+which is its *vertical* padding only (the horizontal padding is the two hero-margin vars).
+
+Every design offset is expressed as % of the card's **width**, because the container is
+`container-type: inline-size` — `cqh` would resolve against the small viewport, and switching to
+`container-type: size` needs a definite card height, which is the F3 call already declined. So
+`(design units ÷ 411) × 100 cqw`, exact while the card keeps its designed 411 : 359.5.
+
+| element | node coords | % of card width | shipped before | delta @1280 |
+|---|---|---|---|---|
+| ribbon left edge | 147.09 | 13.40 % → 58.8 px | padding 56.3 + margin 0 = 56.3 | −2.5 px |
+| ribbon top edge | 136.93 | 17.87 % → 78.4 px | padding 66.6 + margin 44 = 110.6 | **+32.2 px too low** |
+| flame left edge | 124.02 | 7.79 % → 34.2 px | padding 56.3 − 5.1 = 51.2 | +17.0 px too far right |
+| flame top edge | 72.47 | 2.18 % → 9.6 px | padding 66.6 − 46 = 20.6 | +11.0 px too low |
+| flame width | asset 136.073 | 33.11 % → 145.4 px | 11 vw = 140.8 px ✓, capped 152 @1920 vs 221 needed | −3 % @1280, **−31 % @1920** |
+
+**The trap that made this worth measuring:** the card already has ~56–66 px of padding on the
+same axes. Writing `margin-left: 13.4cqw` — the obvious reading of "13.4 % from the card's left
+edge" — would have put the ribbon at 115 px instead of 58.8 px, doubling the inset. So each
+margin is `calc(<design %>cqw − <the card's own padding clamp>)`, and a named check asserts the
+subtracted clamp is *literally* the one in `.about__bio-card`'s padding:
+
+```css
+margin-top:  calc(17.87cqw - clamp(52px, 5.2vw, 72px));  /* .about__badge  */
+margin-left: calc(13.4cqw  - clamp(44px, 4.4vw, 66px));
+margin-top:  calc(2.18cqw  - clamp(52px, 5.2vw, 72px));  /* .about__emblem */
+margin-left: calc(7.79cqw  - clamp(44px, 4.4vw, 66px));
+width:       clamp(100px, 33.11cqw, 220px);              /* .about__flame  */
+```
+
+The viewport-unit lines stay as the first declaration in each pair, so a browser without `cqw`
+falls back to exactly what shipped before. `dc31297`'s `25.4cqw` ribbon width and the reverted
+`F4`/`D2`/`D3` decisions are untouched — F4 was `clamp(96px, 12vw, 172px)` in viewport units,
+which is not this model and not this number.
+
+Verified geometrically at both 1280 vw and 1920 vw: the ribbon's rotated box stays inside the
+flame's box (which the multiply depends on, §3), and clears the union's real top edge (34.5 units,
+the notch side) by 27 px / 50 px.
+
 ## 4. Verification, and its limits
 
 There is no browser in this sandbox (no chromium/firefox/playwright) and Figma's export host is
@@ -171,8 +218,8 @@ new `--texture-image` consumer, no farthest-corner gradient left in the About bl
 predicted composite vs the design plate, cache ref). Served-vs-disk is checked with `cmp`.
 Actual rendered pixels still need one human look at the live preview.
 
-Gate result: **119 / 119 PASS** (was 91; +28 for X1–X5, the F4 rejection guards, and the delta
-allow-list). 18 negative probes across `/tmp/neg4` and `/tmp/neg5`, each exiting non-zero with a
+Gate result: **145 / 145 PASS** (Ask-31 ended at 119; Ask-32 added the proportion engine) (was 91; +28 for X1–X5, the F4 rejection guards, and the delta
+allow-list). 23 negative probes across `/tmp/neg4`, `/tmp/neg5` and `/tmp/neg6`, each exiting non-zero with a
 named check. `/tmp/neg4`: old ramp restored, monotone ramp, flat horizon, tint reverted, coarse
 mottle, farthest-corner reverted, a `.about::after` grain layer added, `--bio-card-bg` changed,
 stale cache ref, band box moved, deck-tag touched, wash stops altered. `/tmp/neg5`: plate

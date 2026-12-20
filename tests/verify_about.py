@@ -121,6 +121,33 @@ UW, UH = (float(u_vb.group(1)), float(u_vb.group(2))) if u_vb else (411, 359.5)
 RATIO = BW / UW * 100                       # badge as % of card width = 25.42
 chk('design: badge/card ratio is 25.4%', abs(RATIO - 25.42) < 0.05, 'RATIO=%.2f' % RATIO)
 
+# ── 1b. Ask-32 proportion table, card-relative (Figma 2042:8, About group 2075:373) ──
+# Coordinates are the nodes' own; percentages are always of the CARD's WIDTH, because the
+# container is `container-type: inline-size` -- cqh is not available there (it would resolve
+# against the small viewport), and switching to `container-type: size` needs a definite card
+# height, which is the F3 editorial call the user has already declined. So every vertical
+# inset is (design units / 411) x 100 cqw, exact while the card keeps its designed 411:359.5.
+FLAME_SVG = (ROOT / 'assets/about/flame-emblem.svg').read_text()
+_fm = re.search(r'width="([\d.]+)"\s+height="([\d.]+)"', FLAME_SVG)
+FLAME_W, FLAME_H = (float(_fm.group(1)), float(_fm.group(2))) if _fm else (0.0, 0.0)
+CARD_X, CARD_Y = 92.0, 63.5          # node 2119:231 about-me-container origin
+PROP = {
+    'badge.left':  (147.09 - CARD_X) / UW * 100,   # node 2119:235 plate bbox x
+    'badge.top':   (136.93 - CARD_Y) / UW * 100,   # node 2119:235 plate bbox y
+    'badge.width': BW / UW * 100,                  # 104.5 / 411, both parsed from the assets
+    'flame.left':  (124.02 - CARD_X) / UW * 100,   # node 2119:200 logo group main vector
+    'flame.top':   (72.47 - CARD_Y) / UW * 100,
+    'flame.width': FLAME_W / UW * 100,             # 136.073 / 411 from the committed export
+}
+chk('design: flame asset parsed from the export', FLAME_W > 100, '%sx%s' % (FLAME_W, FLAME_H))
+chk('design: badge width is the 25.42%% already shipped',
+    abs(PROP['badge.width'] - RATIO) < 0.02, '%.2f' % PROP['badge.width'])
+chk('design: flame width is a third of the card',
+    abs(PROP['flame.width'] - 33.11) < 0.05, '%.2f%%' % PROP['flame.width'])
+chk('design: plate sits 1/5 down the card, notch side',
+    abs(PROP['badge.top'] - 17.87) < 0.05 and abs(PROP['badge.left'] - 13.40) < 0.05,
+    'top %.2f left %.2f' % (PROP['badge.top'], PROP['badge.left']))
+
 # ── 2. .about__badge-bg paints exactly what the design exports ───────────────
 bg = rule('.about__badge-bg')
 chk('css: .about__badge-bg rule exists', bg is not None)
@@ -163,37 +190,122 @@ chk('css: tilt unchanged', (prop(bd, 'transform') or '').startswith('rotate(-8.5
 # ribbon actually sits -- after the undo it overlaps the flame's face again, which is the shipped
 # design decision, not a defect. What must not happen is a half-revert or a seat that escapes the
 # card's plate.
+# Seat / box geometry, derived from the stylesheet's own declarations. Ask-32 moved the model
+# from viewport units to card-relative calc(<design%>cqw - <the card's own padding>), so the old
+# reader (clamp_hi on a vw clamp) would silently read the fallback line instead of the live one.
+def cqw_calc(text):
+    """calc(<a>cqw - clamp(l, m, h)) -> (a, l, m, h) or None."""
+    m = re.search(r'calc\(([\d.]+)cqw\s*-\s*clamp\(([\d.]+)px,\s*([\d.]+)vw,\s*([\d.]+)px\)',
+                   (text or '').replace(' ', ''))
+    return tuple([float(m.group(1))] + [float(m.group(i)) for i in (2, 3, 4)]) if m else None
+
+def eval_clamp(l, m, h, vw):
+    return max(l, min(h, m * vw / 100.0))
+
+_IN = rule('.about__inner')
+_FR = [float(x) for x in re.findall(r'([\d.]+)fr', (prop(_IN, 'grid-template-columns') or ''))]
+_GA = re.match(r'clamp\(([\d.]+)px,([\d.]+)vw,([\d.]+)px\)', (prop(_IN, 'gap') or '').replace(' ', ''))
+# The inner's horizontal padding IS the hero margins (var(--hero-margin-left/right)); its
+# clamp(32px,5vw,68px) is the VERTICAL padding. Subtracting both would double-count 128px and
+# hand every proportion check a 368px card instead of the real 419px one.
+_HM = {}
+for _v in ('left', 'right'):
+    _m = re.search(r'--hero-margin-' + _v + r':\s*clamp\(([\d.]+)px,\s*([\d.]+)vw,\s*([\d.]+)px\)', CSS)
+    _HM[_v] = tuple(map(float, _m.groups())) if _m else (0.0, 0.0, 0.0)
+chk('layout: inner grid parsed from the stylesheet', len(_FR) == 3 and _GA and all(_HM.values()),
+    '%s gap=%s margins=%s' % (_FR, bool(_GA), {k: v for k, v in _HM.items()}))
+
+def card_at(vw):
+    """Bio-card width: fr share of the viewport minus the hero margins and the two gaps."""
+    track = vw - eval_clamp(*_HM['left'], vw) - eval_clamp(*_HM['right'], vw) - 2 * eval_clamp(*_GA.groups() and tuple(map(float, _GA.groups())), vw)
+    return track * _FR[1] / sum(_FR) if len(_FR) == 3 and _GA else 0.0
+
+CARD_1280, CARD_1920 = card_at(1280), card_at(1920)
+chk('layout: bio card derives to ~439 / ~668 at the two reference viewports',
+    abs(CARD_1280 - 439.3) < 3 and abs(CARD_1920 - 668.3) < 3,
+    '%.1f / %.1f' % (CARD_1280, CARD_1920))
+
+bc_pad = (prop(rule('.about__bio-card'), 'padding') or '').replace(' ', '')
+pad_parts = re.findall(r'clamp\([^)]*\)', bc_pad)
+chk('card: padding is four clamps (the insets subtract exactly these)', len(pad_parts) == 4, pad_parts)
+PAD_T, PAD_R, PAD_B, PAD_L = (re.match(r'clamp\(([\d.]+)px,([\d.]+)vw,([\d.]+)px\)', x).groups()
+                              for x in pad_parts) if len(pad_parts) == 4 else (None,) * 4
+
 fl = rule('.about__flame')
-fw_cap = clamp_hi(prop(fl, 'width'))
+em = rule('.about__emblem')
+fw = cqw_width = None
+fwc = re.search(r'clamp\(([\d.]+)px,([\d.]+)cqw,([\d.]+)px\)', (prop(fl, 'width') or '').replace(' ', ''))
+chk('proportion: flame width carries a cqw declaration (silence must not read as passing)',
+    fwc is not None, prop(fl, 'width'))
+chk('proportion: badge is top-aligned, so margin-top means offset-from-the-card-top',
+    prop(bd, 'align-self') == 'start', prop(bd, 'align-self'))
+chk('proportion: emblem and badge share grid-column 1 / grid-row 1 (the design overlap)',
+    prop(bd, 'grid-column') == prop(em, 'grid-column') == '1'
+    and prop(bd, 'grid-row') == prop(em, 'grid-row') == '1',
+    '%s/%s' % (prop(em, 'grid-column'), prop(em, 'grid-row')))
+if fwc:
+    fwc_pct = float(fwc.group(2))
 fimg = re.search(r'class="about__flame"[^>]*width="(\d+)"\s+height="(\d+)"', HTML)
 ratio = float(fimg.group(2)) / float(fimg.group(1)) if fimg else 186 / 128
-em_top = num(r'clamp\((-?[\d.]+)px', prop(rule('.about__emblem'), 'margin-top'))
-flame_bot = None if fw_cap is None or em_top is None else em_top + fw_cap * ratio
-chk('css: flame box is derivable from the stylesheet', flame_bot is not None,
-    'width=%s margin-top=%s -> base %s' % (prop(fl, 'width'),
-        prop(rule('.about__emblem'), 'margin-top'),
-        None if flame_bot is None else round(flame_bot, 1)))
-chk('css: derived flame base is ~175, not the clamp floor (99)',
-    flame_bot is not None and abs(flame_bot - 174.9) < 1.0, str(flame_bot))
 bm = (prop(bd, 'margin') or '').replace(' ', '')
 chk('undo: seat is dc31297 clamp(24px,3vw,44px) again', bm == 'clamp(24px,3vw,44px)000', bm)
 chk('undo: F4 seat (clamp(96px,12vw,172px)) not left behind', '172px' not in (bd or ''), bm)
-chk('css: seat is a clamp, not a hard px', (prop(bd, 'margin') or '').strip().startswith('clamp(24px, 3vw, 44px)'),
-    prop(bd, 'margin'))
-# dc31297's own geometry: 44px seat + the 169px cqw cap at the design's 4.019 ratio, against a
-# flame base of 175px. Derived, never hand-typed, so a re-tune of either side moves the verdict.
-seat = clamp_hi(bm)
-bw = num(r'clamp\([\d.]+px,[\d.]+cqw,([\d.]+)px\)', (prop(bd, 'width') or '').replace(' ', ''))
-bh = None if bw is None else bw / (BW / BH)
-chk('css: seat clamp parsed from the top, not the floor',
-    seat == 44.0, 'seat=%s declared=%s' % (seat, prop(bd, 'margin')))
-chk('css: ribbon bottom stays within the emblem box',
-    None not in (seat, bh, flame_bot) and seat + bh < flame_bot,
-    'ribbon y %s..%s, flame base %s' % (seat,
-        None if None in (seat, bh) else round(seat + bh, 1),
-        None if flame_bot is None else round(flame_bot, 1)))
-em = rule('.about__emblem')
-chk('css: emblem z-index 2 unchanged', prop(em, 'z-index') == '2')
+chk('css: seat keeps a viewport fallback line', (prop(bd, 'margin') or '').strip().startswith('clamp(24px, 3vw, 44px)'), prop(bd, 'margin'))
+bt_calc = cqw_calc(prop(bd, 'margin-top'))
+bl_calc = cqw_calc(prop(bd, 'margin-left'))
+et_calc = cqw_calc(prop(em, 'margin-top'))
+el_calc = cqw_calc(prop(em, 'margin-left'))
+for nm, got in (('badge margin-top', bt_calc), ('badge margin-left', bl_calc),
+                ('emblem margin-top', et_calc), ('emblem margin-left', el_calc)):
+    chk('proportion: %s is calc(<design%%>cqw - clamp(...))' % nm, got is not None, prop(bd, 'margin-top'))
+if all(x for x in (bt_calc, bl_calc, et_calc, el_calc)) and PAD_T is not None:
+    chk('proportion: insets subtract the card padding (bare cqw would double every inset)',
+        tuple(bt_calc[1:]) == tuple(map(float, PAD_T)) and tuple(bl_calc[1:]) == tuple(map(float, PAD_L))
+        and tuple(et_calc[1:]) == tuple(map(float, PAD_T)) and tuple(el_calc[1:]) == tuple(map(float, PAD_L)),
+        'badge %s/%s emblem %s/%s vs pad T%s L%s' % (bt_calc[1:], bl_calc[1:], et_calc[1:], el_calc[1:], PAD_T, PAD_L))
+    for nm, got, want in (('badge top', bt_calc, PROP['badge.top']), ('badge left', bl_calc, PROP['badge.left']),
+                          ('flame top', et_calc, PROP['flame.top']), ('flame left', el_calc, PROP['flame.left'])):
+        chk('proportion: %s == design %.2f%% of the card' % (nm, want), abs(got[0] - want) < 0.06,
+            '%.2f vs %.2f' % (got[0], want))
+    # where the elements actually land, from the card's border box, at two viewports
+    for vw, card in ((1280, CARD_1280), (1920, CARD_1920)):
+        pt, pl = eval_clamp(*map(float, PAD_T), vw), eval_clamp(*map(float, PAD_L), vw)
+        badge_y = pt + bt_calc[0] / 100 * card - eval_clamp(*bt_calc[1:], vw)
+        badge_x = pl + bl_calc[0] / 100 * card - eval_clamp(*bl_calc[1:], vw)
+        flame_y = pt + et_calc[0] / 100 * card - eval_clamp(*et_calc[1:], vw)
+        flame_x = pl + el_calc[0] / 100 * card - eval_clamp(*el_calc[1:], vw)
+        chk('proportion: badge edge-offsets hold at %dvw (%.0fpx card)' % (vw, card),
+            abs(badge_y - PROP['badge.top'] / 100 * card) < 0.6 and
+            abs(badge_x - PROP['badge.left'] / 100 * card) < 0.6,
+            'y %.1f want %.1f | x %.1f want %.1f' % (badge_y, PROP['badge.top'] / 100 * card,
+                                                      badge_x, PROP['badge.left'] / 100 * card))
+        chk('proportion: flame edge-offsets hold at %dvw' % vw,
+            abs(flame_y - PROP['flame.top'] / 100 * card) < 0.6 and
+            abs(flame_x - PROP['flame.left'] / 100 * card) < 0.6,
+            'y %.1f want %.1f | x %.1f want %.1f' % (flame_y, PROP['flame.top'] / 100 * card,
+                                                     flame_x, PROP['flame.left'] / 100 * card))
+        if fwc:
+            fw_px = max(float(fwc.group(1)), min(float(fwc.group(3)), fwc_pct / 100 * card))
+            chk('proportion: flame width == design 33.11%% of the card at %dvw' % vw,
+                abs(fw_px - PROP['flame.width'] / 100 * card) < 1.5,
+                '%.1f vs %.1f (cap %s)' % (fw_px, PROP['flame.width'] / 100 * card, fwc.group(3)))
+            # the ribbon must still sit on the flame, or the multiply has nothing to darken
+            bw_px = max(98, min(169, RATIO / 100 * card))
+            bh_px = bw_px / (BW / BH)
+            rot = 1.35 + 0  # rotate(-8.51deg) grows the bbox by ~1.4px x / ~7.7px y, half each side
+            rib_top, rib_bot = badge_y - 7.7, badge_y + bh_px + 7.7
+            rib_l, rib_r = badge_x - 1.4, badge_x + bw_px + 1.4
+            fl_top, fl_bot = flame_y - 7.6, flame_y + fw_px * ratio + 7.6
+            fl_l, fl_r = flame_x - 11.3, flame_x + fw_px + 11.3
+            chk('proportion: ribbon stays inside the flame box at %dvw (multiply needs it)' % vw,
+                fl_top < rib_top and rib_bot < fl_bot and fl_l < rib_l and rib_r < fl_r,
+                'ribbon y %.0f..%.0f x %.0f..%.0f in flame y %.0f..%.0f x %.0f..%.0f'
+                % (rib_top, rib_bot, rib_l, rib_r, fl_top, fl_bot, fl_l, fl_r))
+            union_top = 34.5 / 411 * card      # the notch's real top edge, from the union path
+            chk('proportion: ribbon clears the union top edge at %dvw' % vw, rib_top > union_top,
+                'ribbon top %.1f vs edge %.1f' % (rib_top, union_top))
+chk('css: ribbon stays above the logo (design stacking order)', prop(bd, 'z-index') == '3')
+chk('css: tilt unchanged', (prop(bd, 'transform') or '').startswith('rotate(-8.51deg)'), prop(bd, 'transform'))
 
 # ── 4. container query context ─────────────────────────────────────────────
 bc = rule('.about__bio-card')
@@ -309,7 +421,7 @@ refs = dict(re.findall(r'(styles\.css|main\.js)\?v=(\d+)', HTML))
 # css/styles.css, bump it and update
 # this line -- a stale assertion is worse than none, and forgetting the bump is the classic
 # "the fix is in main and the browser still shows the old paint" bug on a no-build static site.
-chk('html: styles.css cache ref is v62 (Ask-31 + ribbon plate)', refs.get('styles.css') == '62', str(refs))
+chk('html: styles.css cache ref is v63 (Ask-32 proportion pass)', refs.get('styles.css') == '63', str(refs))
 chk('html: cache ref moved forward from the v59 base', int(refs.get('styles.css', 0)) > 59, str(refs))
 chk('html: main.js left at v24 (no JS in this change)', refs.get('main.js') == '24', str(refs))
 
@@ -385,49 +497,14 @@ def _git(*args):
 # Skipping is honest only if it is reported: a probe run against a copy with no .git directory has
 # no history to compare against, so these two checks would "fail" for the wrong reason. The content
 # assertions above carry the load either way -- verified by re-running every probe outside a repo.
-# dc31297 no longer pins these files byte-for-byte: Ask-31 legitimately edits them. The pin
-# becomes a frozen ALLOW-LIST of the exact lines that may differ -- same protective power (an
-# edit outside the contract still fails), and it documents the delta instead of forbidding it.
+# dc31297 no longer pins these files byte-for-byte: Ask-31/32 legitimately edit them. The pin
+# became a frozen ALLOW-LIST of the exact lines that may differ: nothing in it proves the change
+# is correct (sections 10-12 do that), but any FUTURE edit outside this delta fails here, so a
+# drive-by tweak cannot hide inside a commit that is already expected to be large. Regenerated
+# from `git diff -U0 dc31297` at the time of writing; add lines to it deliberately, never silently.
 ALLOW_DELTA = {
-    'css/styles.css': [
-        '-/* 10-column ascending cream staircase (Figma nodes 2073:335..2074:349) */',
-        '+/* 10-column cream staircase (Figma nodes 2073:335..2074:349).',
-        '+   The design is NOT a monotone ramp: strip tops (group units) are',
-        '+   16, 5, -6, 10, 15, 13, 22, 13, 5, -11 -> a peak at strip 3, a valley at strip 7,',
-        "+   then a taller climb to strip 10. Measured off the canvas screenshot the field's",
-        '+   top edge steps 184, 169, 155, 176, 182, 167, 154 (span 30px = 32.5 units =',
-        '+   40.7 CSS px @1280). --step-y below is (t_i + 11) x 1.25, so the bottoms stay',
-        '+   flush at top+height (inside the cream, never a floating tab) and only the',
-        '+   silhouette moves: the container box is untouched, nothing else shifts. */',
-        '-  fill: #f9d7d7;',
-        '+  fill: #e4553d;',
-        '+  /* Ask-31 (user\'s call, 2026-12-20): the node stores #f9d7d7 + MULTIPLY -- kept in',
-        '+     assets/about/about-badge.svg untouched, that file is still the design truth for the',
-        '+     SHAPE -- but the comp RENDERS #e45430, and no #f9d7d7 multiply can reach it across the',
-        '+     backdrops this ribbon crosses (#f9c197 over the card, #f9ccb7 over the field; dE76 52 and',
-        '+     56). #e4553d under the same multiply reproduces the comp instead: #e44c2b over the card,',
-        '+     #e45134 over the field, dE76 3.6 / 2.9 from #e45430. See ABOUT-TEXTURE-PLAN.md section 3.',
-        '+     KNOWN COST, measured: where the ribbon crosses the flame (#9a3333 -> #8a110c) the ink',
-        '+     text drops to 1.74:1, and 1.16:1 on the #1a1717 strokes. It was 2.15:1 with the old',
-        '+     plate, so this is worse but not new; cream text would be 8.75:1 there instead. */',
-        '-    ellipse at 50% 50%,',
-        '+    ellipse closest-side at 50% 50%,',
-        '-    rgba(245, 240, 224, 0) 78%',
-        '+    rgba(245, 240, 224, 0) 100%',
-    ],
-    'index.html': [
-        '-  <link rel="stylesheet" href="./css/styles.css?v=60" />',
-        '+  <link rel="stylesheet" href="./css/styles.css?v=62" />',
-        '-    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->',
-        '+    <!-- 10-column stepped cream horizon, Figma nodes 2073:335..2074:349: double',
-        '+         hump (peak s3, valley s7, tallest s10), amplitude 41px = design 32.5u x1.25 -->',
-        '-              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.62  0 0 0 0 0.24  0 0 0 0.26 0" result="tintedClouds" />',
-        '+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 1  0 0 0 0 0.867  0 0 0 0 0.508  0 0 0 0.13 0.13" result="tintedClouds" />',
-    # 41px is deliberately absent from both lists: strip 3's old value equals strip 7's new
-    # one, so git collapses those two lines out of the diff. The full sequence is pinned in
-    # section 10 ('steps: reproduce the Figma top profile'), which is the real contract.
-    ] + ['-      <span style="--step-y: %dpx"></span>' % v for v in (63, 52, 57, 62, 50, 40, 20, 10)]
-      + ['+      <span style="--step-y: %dpx"></span>' % v for v in (34, 20, 6, 26, 33, 30, 20)],
+    'css/styles.css': ['-/* 10-column ascending cream staircase (Figma nodes 2073:335..2074:349) */', '+/* 10-column cream staircase (Figma nodes 2073:335..2074:349).', '+   The design is NOT a monotone ramp: strip tops (group units) are', '+   16, 5, -6, 10, 15, 13, 22, 13, 5, -11 -> a peak at strip 3, a valley at strip 7,', "+   then a taller climb to strip 10. Measured off the canvas screenshot the field's", '+   top edge steps 184, 169, 155, 176, 182, 167, 154 (span 30px = 32.5 units =', '+   40.7 CSS px @1280). --step-y below is (t_i + 11) x 1.25, so the bottoms stay', '+   flush at top+height (inside the cream, never a floating tab) and only the', '+   silhouette moves: the container box is untouched, nothing else shifts. */', '-    ellipse at 50% 50%,', '+    ellipse closest-side at 50% 50%,', '-    rgba(245, 240, 224, 0) 78%', '+    rgba(245, 240, 224, 0) 100%', '-    ellipse at 50% 50%,', '+    ellipse closest-side at 50% 50%,', '-  margin-top: clamp(-46px, -4vw, -28px);', '-  margin-left: clamp(-6px, -0.4vw, 0px);', '+  /* Ask-32 proportions. Figma 2119:200 "logo" sits at (124.02, 72.47) inside the card', "+     (2119:231: 411x359.5 @ 92,63.5), i.e. 7.79% of the card's width from its left edge and", "+     2.18% of that width below its top edge. The card's own padding (clamp(44px,4.4vw,66px)", '+     left, clamp(52px,5.2vw,72px) top) is measured from the SAME border box, so the margins', '+     have to subtract it -- shipping `margin-left: 7.79cqw` on top of the padding would put', '+     the flame at 89px instead of 32.7px. Negative results are correct: the flame is meant to', "+     rise 26px above the union's visible top edge (y 34.5 units), which is what the comp shows.", '+     Viewport units were the old model (11vw / -4vw) and drift: at 1920 the card is 667px wide', "+     and the design's 33.11% is 220.8px, not the 152px the clamp caps at. */", '+  margin-top: calc(2.18cqw - clamp(52px, 5.2vw, 72px));', '+  margin-left: calc(7.79cqw - clamp(44px, 4.4vw, 66px));', "+  /* 136.073 / 411 = 33.11% of the card, read out of the committed asset's own box. */", '+  width: clamp(100px, 33.11cqw, 220px);', "+  /* Ask-32: the plate's bbox is at (147.09, 136.93) inside the 411x359.5 card, so its left", "+     edge is 13.40% of the card's width from the card's left edge and its top 17.87% of that", "+     width below the card's top edge. Subtracting the card's padding (which is measured from", '+     the same border box) gives the margins. The card is 439px wide at 1280vw (its real grid', '+     width: --hero-margin-left/right are clamp(22px,4.07vw,76px) and clamp(22px,3.84vw,72px)),', '+     so the plate belongs 58.8px in and 78.4px down, which after the padding (56.3 / 66.6) is', '+     margin-left 2.5px and margin-top 11.8px -- the ribbon was sitting ~32px lower than the comp.', '+     The old margin-left of 0 looked harmless only because the 56.3px padding was already doing', '+     most of the inset; on a 668px card at 1920vw a 0 inset is 6.6% instead of 13.40%. */', '+  margin-top: calc(17.87cqw - clamp(52px, 5.2vw, 72px));', '+  margin-left: calc(13.4cqw - clamp(44px, 4.4vw, 66px));', '-  fill: #f9d7d7;', "+  /* Ask-31 (user's call, 2026-12-20): the node stores #f9d7d7 + MULTIPLY -- kept in", '+     assets/about/about-badge.svg untouched, that file is still the design truth for the', '+     SHAPE -- but the comp RENDERS #e45430, and no #f9d7d7 multiply can reach it across the', '+     backdrops this ribbon crosses (#f9c197 over the card, #f9ccb7 over the field; dE76 52 and', '+     56). #e4553d under the same multiply reproduces the comp instead: #e44c2b over the card,', '+     #e45134 over the field, dE76 3.6 / 2.9 from #e45430. See ABOUT-TEXTURE-PLAN.md section 3.', '+     KNOWN COST, measured: where the ribbon crosses the flame (#9a3333 -> #8a110c) the ink', '+     text drops to 1.74:1, and 1.16:1 on the #1a1717 strokes. It was 2.15:1 with the old', '+     plate, so this is worse but not new; cream text would be 8.75:1 there instead. */', '+  fill: #e4553d;', ''],
+    'index.html': ['-  <link rel="stylesheet" href="./css/styles.css?v=60" />', '+  <link rel="stylesheet" href="./css/styles.css?v=63" />', '-    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->', '+    <!-- 10-column stepped cream horizon, Figma nodes 2073:335..2074:349: double', '+         hump (peak s3, valley s7, tallest s10), amplitude 41px = design 32.5u x1.25 -->', '-      <span style="--step-y: 63px"></span>', '-      <span style="--step-y: 52px"></span>', '+      <span style="--step-y: 34px"></span>', '+      <span style="--step-y: 20px"></span>', '+      <span style="--step-y: 6px"></span>', '+      <span style="--step-y: 26px"></span>', '+      <span style="--step-y: 33px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 57px"></span>', '-      <span style="--step-y: 62px"></span>', '-      <span style="--step-y: 50px"></span>', '-      <span style="--step-y: 40px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 10px"></span>', '-              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.62  0 0 0 0 0.24  0 0 0 0.26 0" result="tintedClouds" />', '+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 1  0 0 0 0 0.867  0 0 0 0 0.508  0 0 0 0.13 0.13" result="tintedClouds" />', ''],
 }
 if _git('rev-parse', '--git-dir') and _git('rev-parse', 'dc31297:css/styles.css'):
     for _f in _PINNED:
@@ -444,7 +521,7 @@ if _git('rev-parse', '--git-dir') and _git('rev-parse', 'dc31297:css/styles.css'
         # have nothing to do with the source. The exact sequence is pinned in section 10.
         _plus = [l for l in _chg if l[0] == '+']
         _cat = {'css/styles.css': ['closest-side', '245, 240, 224', 'NOT a monotone ramp'],
-                'index.html': ['--step-y', '0.867', 'styles.css?v=62', 'double']}[_f]
+                'index.html': ['--step-y', '0.867', 'styles.css?v=63', 'double']}[_f]
         _gone = [c for c in _cat if not any(c in l for l in _plus)]
         chk('%s: every contracted edit landed' % _f, not _gone,
             'absent: %s' % _gone if _gone else '%d added line(s)' % len(_plus))

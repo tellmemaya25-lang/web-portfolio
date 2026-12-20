@@ -1952,14 +1952,25 @@ html[data-theme='dark'] .about__bio-union {
   position: relative;
   grid-column: 1;
   grid-row: 1;
-  margin-top: clamp(-46px, -4vw, -28px);
-  margin-left: clamp(-6px, -0.4vw, 0px);
+  /* Ask-32 proportions. Figma 2119:200 "logo" sits at (124.02, 72.47) inside the card
+     (2119:231: 411x359.5 @ 92,63.5), i.e. 7.79% of the card's width from its left edge and
+     2.18% of that width below its top edge. The card's own padding (clamp(44px,4.4vw,66px)
+     left, clamp(52px,5.2vw,72px) top) is measured from the SAME border box, so the margins
+     have to subtract it -- shipping `margin-left: 7.79cqw` on top of the padding would put
+     the flame at 89px instead of 32.7px. Negative results are correct: the flame is meant to
+     rise 26px above the union's visible top edge (y 34.5 units), which is what the comp shows.
+     Viewport units were the old model (11vw / -4vw) and drift: at 1920 the card is 667px wide
+     and the design's 33.11% is 220.8px, not the 152px the clamp caps at. */
+  margin-top: calc(2.18cqw - clamp(52px, 5.2vw, 72px));
+  margin-left: calc(7.79cqw - clamp(44px, 4.4vw, 66px));
   pointer-events: none;
   z-index: 2;
 }
 
 .about__flame {
   width: clamp(100px, 11vw, 152px);
+  /* 136.073 / 411 = 33.11% of the card, read out of the committed asset's own box. */
+  width: clamp(100px, 33.11cqw, 220px);
   height: auto;
   transform: rotate(-6.9deg);
   filter: url(#flame-watercolor) saturate(1.45) drop-shadow(0 6px 12px rgba(216, 101, 41, 0.18));
@@ -1983,6 +1994,17 @@ html[data-theme='dark'] .about__flame {
   grid-row: 1;
   align-self: start;
   margin: clamp(24px, 3vw, 44px) 0 0 0;
+  /* Ask-32: the plate's bbox is at (147.09, 136.93) inside the 411x359.5 card, so its left
+     edge is 13.40% of the card's width from the card's left edge and its top 17.87% of that
+     width below the card's top edge. Subtracting the card's padding (which is measured from
+     the same border box) gives the margins. The card is 439px wide at 1280vw (its real grid
+     width: --hero-margin-left/right are clamp(22px,4.07vw,76px) and clamp(22px,3.84vw,72px)),
+     so the plate belongs 58.8px in and 78.4px down, which after the padding (56.3 / 66.6) is
+     margin-left 2.5px and margin-top 11.8px -- the ribbon was sitting ~32px lower than the comp.
+     The old margin-left of 0 looked harmless only because the 56.3px padding was already doing
+     most of the inset; on a 668px card at 1920vw a 0 inset is 6.6% instead of 13.40%. */
+  margin-top: calc(17.87cqw - clamp(52px, 5.2vw, 72px));
+  margin-left: calc(13.4cqw - clamp(44px, 4.4vw, 66px));
   width: clamp(98px, 9.8vw, 128px);
   width: clamp(98px, 25.4cqw, 169px);
   aspect-ratio: 104.5 / 26;
