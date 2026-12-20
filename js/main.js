@@ -387,13 +387,29 @@
           : 'Strip expanded.';
     };
 
+    const syncDeckVideos = (activeIdx) => {
+      cards.forEach((card, i) => {
+        const vid = card.querySelector('video.deck-card__poster');
+        if (!vid) return;
+        if (i === activeIdx) {
+          const p = vid.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } else if (!vid.paused) {
+          vid.pause();
+        }
+      });
+    };
+
     const syncDeck = () => {
       if (selectedCardIndex !== -1) {
         layoutDeck(selectedCardIndex, true);
+        syncDeckVideos(selectedCardIndex);
       } else if (hoveredCardIndex !== -1) {
         layoutDeck(hoveredCardIndex, false);
+        syncDeckVideos(hoveredCardIndex);
       } else {
         layoutDeck(-1, false);
+        syncDeckVideos(-1);
       }
     };
 
@@ -403,6 +419,7 @@
       selectedCardIndex = -1;
       hoveredCardIndex = -1;
       layoutDeck(-1, false);
+      syncDeckVideos(-1);
       announce(-1);
     };
 
@@ -778,6 +795,8 @@
   function initPosterLightbox(onClose) {
     const box = document.getElementById('poster-lightbox');
     const img = document.getElementById('poster-lightbox-img');
+    const vid = document.getElementById('poster-lightbox-video');
+    const playBtn = document.getElementById('poster-lightbox-play');
     const title = document.getElementById('poster-lightbox-title');
     const project = document.getElementById('poster-lightbox-project');
     const count = document.getElementById('poster-lightbox-count');
@@ -824,14 +843,16 @@
     const readSlide = (i) => {
       const card = cards[i];
       const poster = card ? card.querySelector('.deck-card__poster') : null;
+      const isVideo = Boolean(poster && poster.tagName === 'VIDEO');
       const alt = card ? card.getAttribute('aria-label') || 'Project poster' : 'Project poster';
       const parts = alt.split(' \u2014 ');
       return {
-        // The strips' own URLs: the whole slideshow costs 0 added bytes and every frame is
-        // already decoded by the browser, since it is the same image the deck is showing.
-        src: poster ? poster.currentSrc || poster.src : '',
-        w: poster ? poster.width : 0,
-        h: poster ? poster.height : 0,
+        isVideo,
+        isWide: Boolean(card && card.dataset.wide === 'true'),
+        src: poster ? poster.currentSrc || poster.getAttribute('src') || poster.src : '',
+        posterSrc: isVideo ? poster.getAttribute('poster') || '' : '',
+        w: poster && !isVideo ? poster.width : 0,
+        h: poster && !isVideo ? poster.height : 0,
         alt,
         discipline: parts[0] || '',
         project: parts.slice(1).join(' \u2014 ') || ''
@@ -855,29 +876,68 @@
 
     const warmNeighbours = (i) => {
       if (!carousel) return;
-      // Preload the two neighbours so the next press lands instantly. Same URLs as the strips,
-      // so this is a decode hint, not a byte of network.
       [(i + 1) % total, (i - 1 + total) % total].forEach((k) => {
-        const im = new Image();
-        im.src = readSlide(k).src;
+        const s = readSlide(k);
+        if (!s.isVideo && s.src) {
+          const im = new Image();
+          im.src = s.src;
+        }
       });
     };
 
+    const syncPlayBtn = () => {
+      if (!playBtn || !vid) return;
+      const paused = vid.paused;
+      playBtn.setAttribute('aria-pressed', String(paused));
+      playBtn.setAttribute('aria-label', paused ? 'Play video' : 'Pause video');
+    };
+
+    const toggleVideoPlay = () => {
+      if (!vid || vid.hidden) return;
+      if (vid.paused) {
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+      }
+      syncPlayBtn();
+    };
+
+    if (playBtn) playBtn.addEventListener('click', toggleVideoPlay);
+    if (vid) {
+      vid.addEventListener('click', toggleVideoPlay);
+      vid.addEventListener('play', syncPlayBtn);
+      vid.addEventListener('pause', syncPlayBtn);
+    }
+
     const render = (i, dir) => {
       const slide = readSlide(i);
-      img.src = slide.src;
-      // Here the image IS the content, so it needs real alt text. Inside a strip the same file is
-      // alt="" because the button is already labelled.
-      img.alt = slide.alt;
-      if (slide.w && slide.h) {
-        // Carry the intrinsic size the strip declares, so the panel holds its final aspect before
-        // the decode lands and nothing reflows underneath the focus animation.
-        img.width = slide.w;
-        img.height = slide.h;
+      box.classList.toggle('is-video', Boolean(slide.isWide && vid));
+      if (slide.isVideo && vid) {
+        img.hidden = true;
+        vid.hidden = false;
+        if (playBtn) playBtn.hidden = false;
+        if (vid.getAttribute('src') !== slide.src) {
+          vid.src = slide.src;
+        }
+        vid.poster = slide.posterSrc;
+        vid.play().catch(() => {});
+        syncPlayBtn();
+        paintLayer('.lightbox__defocus', '');
+      } else {
+        if (vid) {
+          vid.pause();
+          vid.hidden = true;
+        }
+        if (playBtn) playBtn.hidden = true;
+        img.hidden = false;
+        img.src = slide.src;
+        img.alt = slide.alt;
+        if (slide.w && slide.h) {
+          img.width = slide.w;
+          img.height = slide.h;
+        }
+        paintLayer('.lightbox__defocus', slide.src);
       }
-      // Only the defocus copy needs the bitmap any more; it is painted over the frame's rim, so it
-      // has to be told which artwork the slide is showing.
-      paintLayer('.lightbox__defocus', slide.src);
       if (title) title.textContent = slide.discipline;
       if (project) project.textContent = slide.project;
       // A live counter, so arrow-key and swipe steps are announced the same as a click's.
@@ -1392,9 +1452,335 @@
   }
 
   /**
+   * Initializes GSAP ScrollTrigger parallax, 0% -> 100% scale/opacity reveals for
+   * the portrait and About Me card, scroll-driven musical beat on MUSIKA/HOBBY,
+   * and the seamless left-to-right infinite creed marquee.
+   */
+  function initAboutScrollAnimations() {
+    if (prefersReducedMotion()) return;
+
+    const creedTrack = document.getElementById('creed-track');
+    if (creedTrack) {
+      window.gsap.fromTo(
+        creedTrack,
+        { xPercent: -50 },
+        {
+          xPercent: 0,
+          duration: 50,
+          ease: 'none',
+          repeat: -1,
+        }
+      );
+    }
+
+    const aboutEl = document.getElementById('about');
+    if (!aboutEl || typeof window.ScrollTrigger === 'undefined') return;
+
+    window.gsap.registerPlugin(window.ScrollTrigger);
+
+    const stepStrips = aboutEl.querySelectorAll('.about__steps span');
+    const portrait = aboutEl.querySelector('.about__portrait');
+    const bioCard = aboutEl.querySelector('.about__bio-card');
+    const aura = aboutEl.querySelector('.about__aura');
+    const skillDeck = aboutEl.querySelector('.skill-deck');
+    const hobbyWrap = aboutEl.querySelector('.about__hobby');
+    const wordmark = aboutEl.querySelector('.about__wordmark');
+    const hobbyLabel = aboutEl.querySelector('.about__hobby-label');
+
+    // Animate the 10 stepped cream horizon bars with staggered vertical parallax on scroll
+    if (stepStrips.length > 0) {
+      const startOffsets = [34, 18, 42, 12, 36, 22, 46, 16, 30, 24];
+      const endOffsets = [-18, -34, -12, -28, -20, -36, -14, -30, -22, -16];
+      stepStrips.forEach((strip, idx) => {
+        window.gsap.fromTo(
+          strip,
+          { y: startOffsets[idx % startOffsets.length] },
+          {
+            y: endOffsets[idx % endOffsets.length],
+            ease: 'none',
+            scrollTrigger: {
+              trigger: aboutEl,
+              start: 'top bottom',
+              end: 'top 10%',
+              scrub: 0.45,
+            },
+          }
+        );
+      });
+    }
+
+    // Ordered scroll reveal timeline: 1) Profile -> 2) About Me card -> 3) MUSIKA & HOBBY
+    const revealTl = window.gsap.timeline({
+      scrollTrigger: {
+        trigger: aboutEl,
+        start: 'top 68%',
+        end: 'top 6%',
+        scrub: 0.7,
+      },
+    });
+
+    if (portrait) {
+      revealTl.fromTo(
+        portrait,
+        { opacity: 0, scale: 0, y: 40 },
+        { opacity: 1, scale: 1, y: 0, duration: 0.45, ease: 'power3.out' },
+        0
+      );
+    }
+
+    if (bioCard) {
+      const isNarrow = window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+      revealTl.fromTo(
+        bioCard,
+        { opacity: 0, scale: 0, x: isNarrow ? 0 : -240, y: 28 },
+        { opacity: 1, scale: 1, x: 0, y: 0, duration: 0.45, ease: 'power3.out' },
+        0.5
+      );
+    }
+
+    if (hobbyWrap) {
+      revealTl.fromTo(
+        hobbyWrap,
+        { opacity: 0, x: 32, scale: 0.85 },
+        { opacity: 1, x: 0, scale: 1, duration: 0.3, ease: 'power3.out' },
+        0.95
+      );
+    }
+
+    // Subtle background aura & skill deck parallax depth
+    if (aura) {
+      window.gsap.fromTo(
+        aura,
+        { y: 30 },
+        {
+          y: -36,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: aboutEl,
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: 1,
+          },
+        }
+      );
+    }
+
+    if (skillDeck) {
+      window.gsap.fromTo(
+        skillDeck,
+        { opacity: 0, y: 24 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.65,
+          delay: 2,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: aboutEl,
+            start: 'top 65%',
+            toggleActions: 'play none none reverse',
+          },
+        }
+      );
+    }
+
+    // Scroll-driven musical beat pulse + vertical drift on MUSIKA & HOBBY
+    if (hobbyWrap) {
+      const beatTl = window.gsap.timeline({
+        scrollTrigger: {
+          trigger: aboutEl,
+          start: 'top 85%',
+          end: 'bottom 20%',
+          scrub: 0.45,
+        },
+      });
+
+      beatTl.fromTo(hobbyWrap, { y: 28 }, { y: -24, duration: 4, ease: 'none' }, 0);
+
+      if (wordmark) {
+        beatTl
+          .to(wordmark, { scale: 1.09, duration: 0.35, ease: 'power2.out' }, 0.25)
+          .to(wordmark, { scale: 0.97, duration: 0.45, ease: 'power2.inOut' }, 0.6)
+          .to(wordmark, { scale: 1.08, duration: 0.35, ease: 'power2.out' }, 1.25)
+          .to(wordmark, { scale: 0.98, duration: 0.45, ease: 'power2.inOut' }, 1.6)
+          .to(wordmark, { scale: 1.09, duration: 0.35, ease: 'power2.out' }, 2.25)
+          .to(wordmark, { scale: 0.97, duration: 0.45, ease: 'power2.inOut' }, 2.6)
+          .to(wordmark, { scale: 1.06, duration: 0.35, ease: 'power2.out' }, 3.25)
+          .to(wordmark, { scale: 1, duration: 0.4, ease: 'power2.out' }, 3.6);
+      }
+
+      if (hobbyLabel) {
+        beatTl
+          .to(hobbyLabel, { rotation: -14, scale: 1.08, duration: 0.35, ease: 'power2.out' }, 0.25)
+          .to(hobbyLabel, { rotation: -21, scale: 0.97, duration: 0.45, ease: 'power2.inOut' }, 0.6)
+          .to(hobbyLabel, { rotation: -15, scale: 1.07, duration: 0.35, ease: 'power2.out' }, 1.25)
+          .to(hobbyLabel, { rotation: -20, scale: 0.98, duration: 0.45, ease: 'power2.inOut' }, 1.6)
+          .to(hobbyLabel, { rotation: -14, scale: 1.08, duration: 0.35, ease: 'power2.out' }, 2.25)
+          .to(hobbyLabel, { rotation: -21, scale: 0.97, duration: 0.45, ease: 'power2.inOut' }, 2.6)
+          .to(hobbyLabel, { rotation: -16, scale: 1.05, duration: 0.35, ease: 'power2.out' }, 3.25)
+          .to(hobbyLabel, { rotation: -19, scale: 1, duration: 0.4, ease: 'power2.out' }, 3.6);
+      }
+    }
+    // Dual infinite marquees for #stack (Dev Stack left, Creative Software right) + Pause toggle
+    const devTrack = document.getElementById('stack-track-dev');
+    const creativeTrack = document.getElementById('stack-track-creative');
+    const pauseBtn = document.getElementById('stack-pause-btn');
+    const pauseLabel = document.getElementById('stack-pause-label');
+    const stackTweens = [];
+    let manuallyPaused = false;
+
+    const bindHoverPause = (trackEl, tween) => {
+      const container = trackEl ? trackEl.closest('.stack-marquee') : null;
+      if (!container) return;
+      container.addEventListener('mouseenter', () => tween.pause());
+      container.addEventListener('mouseleave', () => {
+        if (!manuallyPaused) tween.play();
+      });
+    };
+
+    if (devTrack) {
+      const devTween = window.gsap.fromTo(
+        devTrack,
+        { xPercent: 0 },
+        { xPercent: -50, duration: 28, ease: 'none', repeat: -1 }
+      );
+      stackTweens.push(devTween);
+      bindHoverPause(devTrack, devTween);
+    }
+
+    if (creativeTrack) {
+      const creativeTween = window.gsap.fromTo(
+        creativeTrack,
+        { xPercent: -50 },
+        { xPercent: 0, duration: 30, ease: 'none', repeat: -1 }
+      );
+      stackTweens.push(creativeTween);
+      bindHoverPause(creativeTrack, creativeTween);
+    }
+
+    if (pauseBtn && stackTweens.length > 0) {
+      pauseBtn.addEventListener('click', () => {
+        manuallyPaused = !manuallyPaused;
+        stackTweens.forEach((tw) => (manuallyPaused ? tw.pause() : tw.play()));
+        pauseBtn.setAttribute('aria-pressed', String(manuallyPaused));
+        if (pauseLabel) pauseLabel.textContent = manuallyPaused ? 'PLAY' : 'PAUSE';
+      });
+    }
+  }
+
+  /**
+   * 4-bar sine-wave staggered curtain transition for switching between
+   * Hero/Works and About sections.
+   */
+  function initPageTransition() {
+    const grid = document.getElementById('page-transition-grid');
+    const heading = document.getElementById('transition-heading');
+    const blocks = grid ? Array.from(grid.querySelectorAll('.transition-block')) : [];
+    let isAnimating = false;
+
+    const getWaveStagger = (index, total, phaseOffset = 0) => {
+      if (total <= 1) return 0;
+      const normalized = index / (total - 1);
+      const wave = (Math.sin(normalized * Math.PI * 2 - Math.PI / 2 + phaseOffset) + 1) / 2;
+      return wave * 0.24;
+    };
+
+    const run = (label, onCovered) => {
+      if (isAnimating) return;
+      if (!blocks.length || !heading || prefersReducedMotion()) {
+        if (typeof onCovered === 'function') onCovered();
+        return;
+      }
+
+      isAnimating = true;
+      heading.textContent = '';
+      const words = String(label || '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => {
+          const mask = document.createElement('span');
+          mask.className = 'word-mask';
+          const span = document.createElement('span');
+          span.className = 'word';
+          span.textContent = w;
+          mask.appendChild(span);
+          heading.appendChild(mask);
+          return span;
+        });
+
+      const barDuration = 0.72;
+      const wordDuration = 0.65;
+      const wordOverlap = `-=${(barDuration * 0.6).toFixed(3)}`;
+      const total = blocks.length;
+
+      const tl = window.gsap.timeline({
+        onComplete: () => {
+          isAnimating = false;
+          window.gsap.set(blocks, { transformOrigin: 'top center', scaleY: 0 });
+          window.gsap.set(words, { y: '130%' });
+          heading.textContent = '';
+        },
+      });
+
+      tl.set(blocks, { transformOrigin: 'top center', scaleY: 0 });
+      tl.set(words, { y: '130%' });
+
+      tl.to(blocks, {
+        scaleY: 1,
+        duration: barDuration,
+        ease: 'power4.inOut',
+        stagger: (idx) => getWaveStagger(idx, total, 0),
+      });
+
+      tl.to(
+        words,
+        {
+          y: '0%',
+          duration: wordDuration,
+          ease: 'power4.out',
+          stagger: 0.08,
+        },
+        wordOverlap
+      );
+
+      tl.add(() => {
+        if (typeof onCovered === 'function') onCovered();
+        if (typeof window.ScrollTrigger !== 'undefined') {
+          window.ScrollTrigger.refresh();
+        }
+      });
+
+      tl.to({}, { duration: 0.14 });
+
+      tl.set(blocks, { transformOrigin: 'bottom center', scaleY: 1 });
+
+      tl.to(words, {
+        y: '130%',
+        duration: wordDuration,
+        ease: 'power4.out',
+        stagger: 0.08,
+      });
+
+      tl.to(
+        blocks,
+        {
+          scaleY: 0,
+          duration: barDuration,
+          ease: 'power4.inOut',
+          stagger: (idx) => getWaveStagger(idx, total, Math.PI),
+        },
+        `-=${wordDuration.toFixed(3)}`
+      );
+    };
+
+    return { run };
+  }
+
+  /**
    * Wires navigation links, brand logo micro-motion, CTA pill, and Escape key handling.
    */
-  function initNavigation(deck, modal, lightbox) {
+  function initNavigation(deck, modal, lightbox, pageTransition) {
     const header = document.querySelector('.site-header');
     const navLinks = Array.from(document.querySelectorAll('.nav-link'));
     const brand = document.getElementById('nav-brand');
@@ -1459,31 +1845,39 @@
     navLinks.forEach((link) => {
       link.addEventListener('click', (e) => {
         e.preventDefault();
+        if (e.detail > 0) link.blur();
         const key = link.dataset.nav;
         pulseStagger(link, link);
 
         if (key === 'about') {
           setActiveNav(null);
           deck.reset();
-          if (firstLine) pulseStagger(firstLine, firstLine);
-          if (secondLine) {
-            window.setTimeout(() => pulseStagger(secondLine, secondLine), 90);
-          }
-          // v2 introduced a real About section below the hero, so the link now
-          // scrolls to it instead of only pulsing the hero title.
           const aboutEl = document.getElementById('about');
-          if (aboutEl) {
-            aboutEl.scrollIntoView({
-              behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-              block: 'start',
-            });
+          const jumpToAbout = () => {
+            if (aboutEl) {
+              aboutEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+            }
+          };
+          if (pageTransition) {
+            pageTransition.run('About Me', jumpToAbout);
+          } else {
+            jumpToAbout();
           }
         } else if (key === 'works') {
           setActiveNav(null);
-          deck.ripple();
-          const worksEl = document.getElementById('works');
-          if (worksEl && window.innerWidth <= 860) {
-            worksEl.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+          const jumpToWorks = () => {
+            const worksEl = document.getElementById('works');
+            if (worksEl && window.innerWidth <= 860) {
+              worksEl.scrollIntoView({ behavior: 'auto', block: 'center' });
+            } else {
+              window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+            deck.ripple();
+          };
+          if (pageTransition) {
+            pageTransition.run('Selected Works', jumpToWorks);
+          } else {
+            jumpToWorks();
           }
         } else if (key === 'contact') {
           setActiveNav('contact');
@@ -1513,7 +1907,91 @@
         }
       }
     });
+    const footerContactBtn = document.getElementById('footer-contact-btn');
+    if (footerContactBtn) {
+      footerContactBtn.addEventListener('click', () => {
+        setActiveNav('contact');
+        modal.open(footerContactBtn);
+      });
+    }
+
+    const backToTopBtn = document.getElementById('footer-back-to-top');
+    if (backToTopBtn) {
+      backToTopBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      });
+    }
+
     return { clearActive: () => setActiveNav(null) };
+  }
+
+  /**
+   * Choreographed reload / initial entrance animation for the navigation bar
+   * and hero section (subtitle, mascot, display title, CTA, and 5-card deck).
+   */
+  function initHeroIntro() {
+    if (typeof window.gsap === 'undefined' || prefersReducedMotion()) return;
+
+    const navPill = document.querySelector('.nav-pill');
+    const subtitle = document.querySelector('.hero-subtitle');
+    const mascot = document.querySelector('.mascot-trigger');
+    const titleLines = document.querySelectorAll('.hero-line');
+    const cta = document.getElementById('contact-cta');
+    const deckCards = document.querySelectorAll('.deck-card');
+
+    const tl = window.gsap.timeline({
+      delay: 0.35,
+      defaults: { ease: 'power3.out' },
+    });
+
+    if (navPill) {
+      tl.from(navPill, { y: -24, opacity: 0, duration: 0.55, clearProps: 'transform,opacity' }, 0);
+    }
+
+    if (subtitle) {
+      tl.from(subtitle, { y: 16, opacity: 0, duration: 0.48, clearProps: 'transform,opacity' }, 0.22);
+    }
+
+    if (mascot) {
+      tl.from(
+        mascot,
+        { y: 26, opacity: 0, scale: 0.72, duration: 0.55, ease: 'back.out(1.8)' },
+        0.32
+      )
+        .to(
+          mascot,
+          {
+            keyframes: [
+              { y: -10, rotation: -10, duration: 0.14, ease: 'power2.out' },
+              { y: 0, rotation: 11, duration: 0.16, ease: 'power2.inOut' },
+              { y: -6, rotation: -7, duration: 0.14, ease: 'power2.inOut' },
+              { y: 0, rotation: 0, duration: 0.18, ease: 'power2.out' },
+            ],
+            clearProps: 'transform,opacity',
+          },
+          '>-0.08'
+        );
+    }
+
+    if (titleLines.length) {
+      tl.from(
+        titleLines,
+        { y: 36, opacity: 0, duration: 0.65, stagger: 0.12, clearProps: 'transform,opacity' },
+        0.4
+      );
+    }
+
+    if (cta) {
+      tl.from(cta, { y: 18, opacity: 0, scale: 0.94, duration: 0.45, clearProps: 'transform,opacity' }, 0.65);
+    }
+
+    if (deckCards.length) {
+      tl.from(
+        deckCards,
+        { y: 48, opacity: 0, duration: 0.65, stagger: 0.085, clearProps: 'transform,opacity' },
+        0.55
+      );
+    }
   }
 
   /**
@@ -1532,7 +2010,10 @@
     });
     initStaggerText();
     initSkillDeck();
-    navApi = initNavigation(deck, modal, lightbox);
+    initAboutScrollAnimations();
+    const pageTransition = initPageTransition();
+    navApi = initNavigation(deck, modal, lightbox, pageTransition);
+    initHeroIntro();
   }
 
   /**
