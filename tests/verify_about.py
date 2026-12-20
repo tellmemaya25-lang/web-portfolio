@@ -55,6 +55,21 @@ def hx(t):
     return '#%02x%02x%02x' % tuple(int(round(c)) for c in t)
 
 
+def num(pat, text):
+    """First capture group as float, or None. Gates must report a FAIL, never traceback."""
+    m = re.search(pat, text or '')
+    return float(m.group(1)) if m else None
+
+def clamp_hi(text):
+    """The top of a clamp() -- strictly a clamp, spaces tolerated. Returns None otherwise,
+    because silently reading the FIRST px number would return clamp's floor (100 for the flame)
+    and quietly turn a geometric assertion into one that passes for the wrong reason."""
+    return num(r'clamp\([\d.]+px,\s*[\d.]+vw,\s*([\d.]+)px\)', (text or '').replace(' ', ''))
+
+def anypx(text):
+    """Any px number, for reporting only -- never for a geometry assertion."""
+    return num(r'(-?[\d.]+)px', text or '')
+
 def nocmt(t):
     return re.sub(r'/\*.*?\*/', ' ', t, flags=re.S)
 
@@ -135,22 +150,40 @@ if cqw:
     chk('css: cqw cap == ratio x 667px card', mx and abs(float(mx[0]) - RATIO / 100 * 667) < 1.5, str(mx))
 chk('css: ribbon stays above the logo (design stacking order)', prop(bd, 'z-index') == '3')
 chk('css: tilt unchanged', (prop(bd, 'transform') or '').startswith('rotate(-8.51deg)'), prop(bd, 'transform'))
-# The seat must be derived, not compared to a literal: read the flame's own box out of the
-# stylesheet and assert the ribbon starts at/below its base (Figma keeps the ribbon ABOVE it in
-# z-order, so clearance is the only way to un-hide the logo without breaking the layer tree).
+# Undo guard (23f5cbd reverted): the ribbon seat must be back at dc31297's clamp. The flame's box
+# is still derived from its own declarations rather than hard-coded, so this reports WHERE the
+# ribbon actually sits -- after the undo it overlaps the flame's face again, which is the shipped
+# design decision, not a defect. What must not happen is a half-revert or a seat that escapes the
+# card's plate.
 fl = rule('.about__flame')
-fw_cap = float(re.search(r'clamp\([\d.]+px,\s*[\d.]+vw,\s*([\d.]+)px\)', prop(fl, 'width')).group(1))
-fimg = re.search(r'class="about__flame"[^>]*width="(\d+)"\s+height="(\d+)"', HTML) or \
-       re.search(r'class="about__flame"[^>]*height="(\d+)"\s+width="(\d+)"', HTML)
+fw_cap = clamp_hi(prop(fl, 'width'))
+fimg = re.search(r'class="about__flame"[^>]*width="(\d+)"\s+height="(\d+)"', HTML)
 ratio = float(fimg.group(2)) / float(fimg.group(1)) if fimg else 186 / 128
-em_top = float(re.search(r'clamp\((-?[\d.]+)px', prop(rule('.about__emblem'), 'margin-top')).group(1))
-flame_bot = em_top + fw_cap * ratio                     # -46 + 152*1.4531 = 175.0 at >=1300px
+em_top = num(r'clamp\((-?[\d.]+)px', prop(rule('.about__emblem'), 'margin-top'))
+flame_bot = None if fw_cap is None or em_top is None else em_top + fw_cap * ratio
+chk('css: flame box is derivable from the stylesheet', flame_bot is not None,
+    'width=%s margin-top=%s -> base %s' % (prop(fl, 'width'),
+        prop(rule('.about__emblem'), 'margin-top'),
+        None if flame_bot is None else round(flame_bot, 1)))
+chk('css: derived flame base is ~175, not the clamp floor (99)',
+    flame_bot is not None and abs(flame_bot - 174.9) < 1.0, str(flame_bot))
 bm = (prop(bd, 'margin') or '').replace(' ', '')
-bm_top = float(re.search(r'clamp\([\d.]+px,[\d.]+vw,([\d.]+)px\)', bm).group(1))
-chk('css: ribbon seated at/below the flame base (F4)', bm_top >= flame_bot - 6,
-    'margin-top cap %.0f vs flame bottom %.1f' % (bm_top, flame_bot))
-chk('css: ribbon no longer across the flame face', bm_top > flame_bot / 2, '%.0f' % bm_top)
-chk('css: seat stays a clamp (scales down, no hard px)', bm.startswith('clamp(96px,12vw,172px)'), bm)
+chk('undo: seat is dc31297 clamp(24px,3vw,44px) again', bm == 'clamp(24px,3vw,44px)000', bm)
+chk('undo: F4 seat (clamp(96px,12vw,172px)) not left behind', '172px' not in (bd or ''), bm)
+chk('css: seat is a clamp, not a hard px', (prop(bd, 'margin') or '').strip().startswith('clamp(24px, 3vw, 44px)'),
+    prop(bd, 'margin'))
+# dc31297's own geometry: 44px seat + the 169px cqw cap at the design's 4.019 ratio, against a
+# flame base of 175px. Derived, never hand-typed, so a re-tune of either side moves the verdict.
+seat = clamp_hi(bm)
+bw = num(r'clamp\([\d.]+px,[\d.]+cqw,([\d.]+)px\)', (prop(bd, 'width') or '').replace(' ', ''))
+bh = None if bw is None else bw / (BW / BH)
+chk('css: seat clamp parsed from the top, not the floor',
+    seat == 44.0, 'seat=%s declared=%s' % (seat, prop(bd, 'margin')))
+chk('css: ribbon bottom stays within the emblem box',
+    None not in (seat, bh, flame_bot) and seat + bh < flame_bot,
+    'ribbon y %s..%s, flame base %s' % (seat,
+        None if None in (seat, bh) else round(seat + bh, 1),
+        None if flame_bot is None else round(flame_bot, 1)))
 em = rule('.about__emblem')
 chk('css: emblem z-index 2 unchanged', prop(em, 'z-index') == '2')
 
@@ -236,10 +269,12 @@ chk('html: ribbon label text untouched',
     re.search(r'class="about__badge-text">\s*About me\s*<', HTML) is not None)
 refs = dict(re.findall(r'(styles\.css|main\.js)\?v=(\d+)', HTML))
 # The gate tracks the shipped ref. c786c99 (this branch's base) carried v59 / v24; the ribbon fix
-# took it to v60 and the D2/D3/F4 follow-up to v61. If you edit css/styles.css, bump it and update
+# took it to v60. 23f5cbd went to v61 and was reverted, so v60 is again current -- and correct,
+# because the reverted file is byte-identical to what v60 already served. If you edit
+# css/styles.css, bump it and update
 # this line -- a stale assertion is worse than none, and forgetting the bump is the classic
 # "the fix is in main and the browser still shows the old paint" bug on a no-build static site.
-chk('html: styles.css cache ref is v61', refs.get('styles.css') == '61', str(refs))
+chk('html: styles.css cache ref is v60 (dc31297)', refs.get('styles.css') == '60', str(refs))
 chk('html: cache ref moved forward from the v59 base', int(refs.get('styles.css', 0)) > 59, str(refs))
 chk('html: main.js left at v24 (no JS in this change)', refs.get('main.js') == '24', str(refs))
 
@@ -253,28 +288,25 @@ chk('mobile: <=860 override still only sets margin',
 chk('mobile: 98px floor retained so <=860 render is identical',
     'clamp(98px' in (prop(bd, 'width') or ''))
 
-# ── 8. follow-up items implemented from the plan (D2, D3) ────────────────────
+# ── 8. undone follow-up (23f5cbd): assert the reverted state, so a half-revert cannot pass ──────
 lp = rule('.lightbox__panel')
-chk('D2: panel widened to min(94vw, 640px)', prop(lp, 'width') == 'min(94vw, 640px)',
+chk('undo D2: panel is min(92vw, 520px) again', prop(lp, 'width') == 'min(92vw, 520px)',
     prop(lp, 'width'))
-chk('D2: max-height untouched', prop(lp, 'max-height') == 'calc(100svh - 40px)', prop(lp, 'max-height'))
-chk('D2: 640 stays below every source width (no resampling of 760px art)',
-    640 - 2 * 12 < 760, 'image width %d < 760' % (640 - 24))
-chk('D2: no 520px declaration survives (prose may keep the history)', '520px' not in CSST)
-chk('D2: caption padding still 12px, so the maths above holds', prop(lp, 'padding') == '12px')
-li = rule('.lightbox__img')
-chk('D3: lightbox still contains, so the strip crop cannot leak into the dialog',
-    prop(li, 'object-fit') == 'contain', prop(li, 'object-fit'))
-base_p = rule('.deck-card__poster')
-chk('D3: default framing unchanged (top center)', prop(base_p, 'object-position') == 'top center',
-    prop(base_p, 'object-position'))
-c5 = rule('.deck-card--5 .deck-card__poster')
-chk('D3: ccs-pos biased to its KPI column (88% 50%)', prop(c5, 'object-position') == '88% 50%',
-    (c5 or 'missing').strip())
-chk('D3: daymark left alone (D3 rejected an offset for it)',
-    re.search(r'\.deck-card--4 \.deck-card__poster', CSST) is None)
-chk('D3: the three portraits left at 50%',
-    not re.search(r'\.deck-card--[123] \.deck-card__poster', CSST))
+chk('undo D2: no 640px panel width survives anywhere', '640px' not in CSST)
+chk('undo D2: D2 comment prose removed with the change', '520 -> 640' not in CSS)
+chk('D2: max-height unchanged by the undo', prop(lp, 'max-height') == 'calc(100svh - 40px)',
+    prop(lp, 'max-height'))
+chk('D2: caption padding unchanged by the undo', prop(lp, 'padding') == '12px')
+chk('D3: no per-strip object-position rule survives',
+    re.search(r'\.deck-card--[1-5] \.deck-card__poster', CSST) is None)
+chk('undo D3: 88% 50% absent from the stylesheet', '88% 50%' not in CSS)
+chk('D3: default framing unchanged (top center)',
+    prop(rule('.deck-card__poster'), 'object-position') == 'top center',
+    prop(rule('.deck-card__poster'), 'object-position'))
+chk('D3: lightbox still contains, so nothing crops in the dialog',
+    prop(rule('.lightbox__img'), 'object-fit') == 'contain',
+    prop(rule('.lightbox__img'), 'object-fit'))
+
 # The deck's reveal geometry is frozen by standing instruction, so guard the WHOLE table, not a
 # sample: a first attempt checked only `left`, and editing a `width` slipped straight past it. That
 # is the "constants compared to constants pass vacuously" trap again, so the snapshot is the entire
@@ -297,7 +329,50 @@ chk('deck: reveal cap stays 53.84%', _live and max(float(t[3]) for t in _live) =
 chk('deck: no rule overflows the deck', all(float(t[2]) + float(t[3]) <= 100.01 for t in _live))
 
 
-# ── 9. regressions the user has already ruled on ───────────────────────────
+# ── 9a. the revert must be byte-exact, not "looks right" ─────────────────────
+# Every value above is parsed from the working tree; this pins the tree to the blob the ribbon-fix
+# commit actually shipped. It is the only check that would catch a revert that restored the seat but
+# left the lightbox width behind, or an editor that reflowed a line while "reverting".
+import subprocess
+# Source files must match dc31297 exactly. The plan doc is pinned to its own post-undo blob instead,
+# because it deliberately gained section 9 (the undo record) -- pinning it to dc31297 would forbid
+# the file from ever describing its own history.
+_PINNED = ('css/styles.css', 'index.html')
+PLAN = (ROOT / 'ABOUT-PROPORTIONS-PLAN.md').read_text()
+PLAN_BLOB = 'ad506d78546957fe60111a2c52f3f906d0616abf'
+def _git(*args):
+    try:
+        r = subprocess.run(['git'] + list(args), cwd=ROOT, capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except OSError:
+        return None
+
+# Skipping is honest only if it is reported: a probe run against a copy with no .git directory has
+# no history to compare against, so these two checks would "fail" for the wrong reason. The content
+# assertions above carry the load either way -- verified by re-running every probe outside a repo.
+if _git('rev-parse', '--git-dir') and _git('rev-parse', 'dc31297:css/styles.css'):
+    for _f in _PINNED:
+        _want, _got = _git('rev-parse', 'dc31297:' + _f), _git('hash-object', _f)
+        chk('undo: %s byte-identical to dc31297' % _f, bool(_want) and _want == _got,
+            '%s vs %s' % (_got[:7], (_want or '?')[:7]))
+    # inside the git guard: outside one, git hash-object still answers but there is nothing to
+    # compare to, and an unguarded equality check then fails for every copy -- a false alarm that
+    # trains people to ignore the gate.
+    _pb = _git('hash-object', 'ABOUT-PROPORTIONS-PLAN.md')
+    chk('undo: plan doc pinned to its post-undo blob', _pb == PLAN_BLOB,
+        '%s vs %s' % ((_pb or '?')[:7], PLAN_BLOB[:7]))
+else:
+    notes.append('not a git checkout (%s): skipped blob-pin checks, content checks still run'
+                 % ROOT)
+
+chk('undo: plan records the revert', '## 9. Undo record' in PLAN)
+chk('undo: plan no longer claims the follow-up shipped', '## 8. Follow-up' not in PLAN
+    and 'Implemented in the follow-up commit' not in PLAN)
+chk('undo: plan names the reverted cache ref', '?v=60' in PLAN)
+chk('undo: plan keeps the re-apply snippets', 'clamp(96px, 12vw, 172px)' in PLAN
+    and 'min(94vw, 640px)' in PLAN and 'object-position: 88% 50%' in PLAN)
+
+# ── 9b. regressions the user has already ruled on ───────────────────────────
 chk('regression: no chromatic-aberration ids in live code (prose stripped)',
     'lb-ch-' not in CSST + HTML + JST)
 # `.lightbox__ca` is a prefix of `.lightbox__caption`: it needs a boundary as well as a comment strip

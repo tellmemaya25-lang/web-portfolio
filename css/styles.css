@@ -897,21 +897,6 @@ html:active-view-transition *::after {
   transition: filter var(--deck-dur) var(--deck-ease);
 }
 
-/* DECK-REVEAL-PLAN.md D3 — the one crop worth changing, and deliberately per-file.
-   At the rest window (233x979 at 1920x1080) a 600x1300 shot displays at 452x979 under
-   `cover`, so the strip sees 51.6% of the width and the crop is horizontal only; the
-   `50%` below is therefore a no-op kept to name the axis that matters. ccs-pos is a POS
-   dashboard whose payload is the KPI row on the RIGHT edge: at 88% the visible band holds
-   `Revenue P120.00`, `Food cost 22.2%`, `Made 0 / Sold 4 / Left 44` and both line items,
-   instead of `y` / `Revenue` / `00` / a half-cut card. Big numerals survive a narrow window;
-   the other four posters stay at top center — flicker / sungsong / gryffindor are
-   portraits-with-type where shifting only swaps which word is cut, and daymark's UI labels
-   are 14px at source, which no offset can rescue at 0.388x (that is D4's problem, not this
-   one). The lightbox is unaffected: .lightbox__img is `contain`, so it never crops. */
-.deck-card--5 .deck-card__poster {
-  object-position: 88% 50%;
-}
-
 /* --- Active: B&W → colour. The two artboards disagree about the keyline
    colour, so: the EXPANDED strip keeps the dark dashes and gains full colour;
    the four COLLAPSED strips gain the accent dashes and a maroon veil over the
@@ -1525,15 +1510,11 @@ html[data-theme='dark'] .contact-modal__close:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  /* DECK-REVEAL-PLAN.md D2: 520 -> 640. The 520 cap left half the available detail unused —
-     520 minus 2x12px padding is 496px of image against a 760px source, so the three portrait
-     posters rendered width-bound at 0.653x. At 640 they get 616px = 0.811x, +56% area, and
-     616 < 760 so they are still DOWNSCALED, never resampled. The two 600x1300 phone shots are
-     height-bound (~429px wide at the max-height below), so widening the panel cannot upscale
-     them: the invariant that motivated 520 is preserved, just no longer paid for. The
-     originals were optimised 12.9MB -> 556KB at '760x1300>', so past ~760px the panel would
-     have to resample art the repo no longer holds. max-height stays exactly as it was. */
-  width: min(94vw, 640px);
+  /* 520px caps the rendered width below the smallest source (600px), so the poster is
+     always DOWNSCALED, never upscaled: crisp at every viewport with the assets the repo
+     already ships. The originals were optimised 12.9MB -> 556KB at '760x1300>', so a
+     panel wider than ~760px would have to resample art that is no longer available. */
+  width: min(92vw, 520px);
   max-height: calc(100svh - 40px);
   /* The caption MUST sit on a known surface, not on the scrim. Measured on the rendered
      lightbox (image-18.png): the blurred backdrop under the caption reads rgb(47, 40, 30),
@@ -1634,7 +1615,7 @@ html[data-theme='dark'] .contact-modal__close:hover {
 }
 
 /* Control bar: prev / counter + dots / next, UNDER the art rather than over it. The panel is
-   640px and the dialog exists to show the whole poster, so overlaying arrows would cover the
+   520px and the dialog exists to show the whole poster, so overlaying arrows would cover the
    thing being revealed — and a solid --card-bg bar keeps --ink at 14.87:1 instead of putting
    controls over artwork of unknown luminance, which is the exact mistake the caption made. */
 .lightbox__bar {
@@ -1994,13 +1975,7 @@ html[data-theme='dark'] .about__flame {
   grid-column: 1;
   grid-row: 1;
   align-self: start;
-  /* Figma paints this ribbon ABOVE the logo (logo -> about-me-container -> About me ->
-     Rectangle 60), so the stacking is left alone and only the seat moves: at clamp's top
-     end the flame spans y -46..175 inside the card's content box (152px wide at the
-     11vw cap, 186/128 intrinsic ratio), and 172px puts the ribbon's top edge level with the
-     flame's base instead of across its face. Below 860px the existing override in the
-     max-width query still owns `margin`, so mobile is untouched. */
-  margin: clamp(96px, 12vw, 172px) 0 0 0;
+  margin: clamp(24px, 3vw, 44px) 0 0 0;
   width: clamp(98px, 9.8vw, 128px);
   width: clamp(98px, 25.4cqw, 169px);
   aspect-ratio: 104.5 / 26;
