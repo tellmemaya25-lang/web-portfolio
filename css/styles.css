@@ -1782,6 +1782,10 @@ html[data-theme='dark'] .contact-modal__close:hover {
      this rule is inert on mobile by construction. */
   min-height: 100vh;
   min-height: 100svh;
+  /* Ask-38: the stacked layout's row gap, declared once and read twice -- by .about__inner's
+     `gap` below AND by the persona's downward drop. They must be the same number or the
+     "snug against the edge" claim drifts the moment someone nudges the gap. */
+  --inner-gap: 28px;
   /* Ask-37: the black creed band's own height, computed from the SAME clamp()s .creed uses
      (2 x padding + line-height x font-size + the 1px top border). It is not a magic number:
      the profile's bottom-edge anchor below is measured against it, and tests/verify_about.py
@@ -2448,6 +2452,10 @@ html[data-theme='dark'] .about__bio {
   .about {
     margin-top: 0;
     padding-top: 28px;
+    /* Ask-38: declared once, read twice -- the figure's own width and half of it as the anchor
+       for the wordmark's `left` below. Sizing the cutout and parking the text against it cannot
+       drift apart, and neither is the measured 153px from the screenshot hard-coded. */
+    --fig-w: min(74vw, 300px);
   }
 
   .about__steps {
@@ -2464,18 +2472,38 @@ html[data-theme='dark'] .about__bio {
   .about__inner {
     grid-template-columns: 1fr;
     align-items: start;
-    gap: 28px;
+    gap: var(--inner-gap);
     padding-top: 24px;
   }
 
+  /* Ask-38 (user's annotated mobile screenshot, image-25.png at 573 CSS px). Measured off that
+     file: the cutout's canvas bottom is at y=462 and the bio card's top edge at y=494 -- the
+     28px grid gap. The red horizontal line sits ON that edge (y~499) with an arrow pointing to
+     it, and the red vertical line is at x=153, i.e. the cutout's canvas left edge (137) + 16,
+     with an arrow leading from the MUSIKA ink (x=23..80). So: the profile stands ON the edge
+     instead of floating above it, and the wordmark moves in against the figure. */
   .about__persona {
     min-height: 280px;
     justify-content: center;
+    /* NOT a transform: initAboutReveal() animates this element's transform on entry and GSAP
+       overwrites the whole property (same trap as the desktop shift, ABOUT-LAYERING-PLAN.md
+       2.3). `top` on a position:relative grid item shifts the cluster visually and leaves the
+       row height -- and so the card's position -- untouched, and it carries the aura, HOBBY and
+       MUSIKA with the cutout so they cannot drift apart from each other. */
+    top: var(--inner-gap);
   }
 
   .about__portrait {
     margin: 0 auto;
-    width: min(74vw, 300px);
+    width: var(--fig-w);
+  }
+
+  .about__hobby {
+    /* `50% - half the figure` is the figure's own centred left edge (it is `margin: 0 auto`),
+       so this stays glued to the cutout at any width instead of hard-coding the measured 153.
+       The +16px is the annotated inset; --fig-w is the same token the figure is sized with, so
+       the two cannot drift. */
+    left: calc(50% - var(--fig-w) / 2 + 16px);
   }
 
   .about__bio-card {

@@ -199,10 +199,53 @@ way the texture should be a *new* self-contained radial (its own vars), so `--te
 
 ---
 
+## 4bis. Ask-38 — the same composition on mobile (shipped, `styles.css?v=66`)
+
+You sent `image-25.png` (573 × 752, a 1:1 CSS-px screenshot of the current build — the bio lines
+measure 23–24 px apart, which is `line-height: 1.6` at the 15 px floor) with two red annotations.
+Decoded by pixel measurement, not by eye:
+
+| annotation | measured | meaning |
+| --- | --- | --- |
+| horizontal line at **y ≈ 499**, arrow from the cutout's bottom | the cutout's canvas bottom is **y = 462**, the bio card's top edge is **y = 494** (`#fff2d9` → `#ffebc6`) | the profile should stand **on** the card's top edge instead of floating 28 px (the grid `gap`) above it |
+| vertical line at **x ≈ 153**, y 132–325, arrow from the MUSIKA ink (x 23–80) | the cutout's canvas left edge is **x = 137** (`width: min(74vw, 300px)`, `margin: 0 auto` in a 527.7 px column) | the wordmark should move right to sit against the figure — line = canvas edge **+16 px** |
+
+Two tokens make that non-drifting:
+
+```css
+--inner-gap: 28px;                              /* read by .about__inner's gap AND the drop */
+--fig-w: min(74vw, 300px);                      /* read by the figure AND the wordmark anchor */
+.about__persona { top: var(--inner-gap); }
+.about__hobby  { left: calc(50% - var(--fig-w) / 2 + 16px); }
+```
+
+* **`top`, not `transform`** — the same GSAP trap as §2.3: `initAboutReveal()` owns this element's
+  `transform`. Probed: replacing `top` with `transform: translateY(28px)` fails the gate.
+* Shifting the **persona** (not the figure) carries the aura, HOBBY and MUSIKA together, so they
+  cannot drift from each other; a relative offset leaves the row height — and therefore the card's
+  position — completely alone.
+* `50% - var(--fig-w)/2` **is** the figure's centred left edge (it is `margin: 0 auto`), so the
+  wordmark stays glued to the cutout at any width instead of hard-coding 153.
+* **No size change on mobile.** You asked for 80 % of the vertical space on desktop; at 573 px that
+  would be a 602 px figure inside a section that is already ~2500 px tall, colliding with the card
+  and the deck. Say the word if you want a mobile scale ramp too.
+* Scope is **≤860 only**. 861–1080 (two-row grid) and the Ask-37 desktop block are untouched — both
+  asserted by the gate so a future edit cannot drift them.
+* Not done: bumping the cluster's `z-index` at ≤860. Nothing overlaps it there today (the figure is
+  already `z-index: 5` against the card's `3`), and after a 28 px drop the aura and wordmark still
+  stop short of the card's edge.
+
+---
+
 ## 5. Verification
 
-- `python3 tests/verify_about.py` → **215 PASS / 215** (section 14 adds 21 checks; the `v64 → v65`
-  pin and its `ALLOW_DELTA` were regenerated from `git diff -U0 dc31297`).
+- `python3 tests/verify_about.py` → **228 PASS / 228** (section 14 = Ask-37, section 15 = Ask-38;
+  the `v64 → v65 → v66` pin and its `ALLOW_DELTA` were regenerated from `git diff -U0 dc31297`).
+- **17 Ask-38 negative probes**, each caught by a named check: `top` → literal 28px, `gap` → literal,
+  `--inner-gap` declared twice, `top` → `transform`, hobby `left` → hard-coded 153px, the +16px inset
+  removed, `--fig-w` resized to 340px, the figure's width re-inlined, `min-height` dropped, a `top`/
+  `left` override added in the 861–1080 range, a grain pseudo-element re-added, the desktop shift
+  removed, stale cache refs.
 - `node tests/verify_scroll_reveal.js` → **26 PASS / 26** (Ask-34's reveal is unaffected; the block is
   CSS-only, `main.js` unchanged).
 - `python3 tests/freeze_deck_table.py` → unchanged (`a598f74315739e2b`).
