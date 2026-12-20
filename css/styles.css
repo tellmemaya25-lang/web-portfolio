@@ -1910,6 +1910,12 @@ html[data-theme='dark'] .about__aura {
   position: relative;
   z-index: 3;
   align-self: center;
+  /* Size query context: the ABOUT ME ribbon is proportioned against this card,
+     the way it lives inside Figma's `about-me-container` (2042:8) instead of
+     tracking the viewport. Inline-size containment only, so the card's height
+     still resolves from its copy. */
+  container-type: inline-size;
+  container-name: about-card;
   margin-bottom: clamp(28px, 3.4vw, 52px);
   padding: clamp(52px, 5.2vw, 72px) clamp(22px, 2.5vw, 34px) clamp(26px, 2.8vw, 36px) clamp(44px, 4.4vw, 66px);
   background-color: transparent;
@@ -1956,6 +1962,14 @@ html[data-theme='dark'] .about__flame {
   filter: brightness(1.18) saturate(1.15) drop-shadow(0 6px 14px rgba(232, 77, 46, 0.22));
 }
 
+/* Figma 2119:237 > Rectangle 60 (assets/about/about-badge.svg): the ribbon is
+   104.5 wide inside the 411-wide Union = 25.42% of the card, so it is sized in
+   card-relative container units instead of viewport units — the design's
+   about-me-container proportions the ribbon against the card, not the screen.
+   aspect-ratio pins the shape's own 4.019:1 proportion; before it, the ribbon's
+   height came from the text box, so the tilt plate was an accident of typography.
+   169px = 25.4% of the 667px card at 1920vw; the 98px floor and the <=860px
+   override are unchanged, so this only bites above ~1440px viewports. */
 .about__badge {
   position: relative;
   grid-column: 1;
@@ -1963,31 +1977,59 @@ html[data-theme='dark'] .about__flame {
   align-self: start;
   margin: clamp(24px, 3vw, 44px) 0 0 0;
   width: clamp(98px, 9.8vw, 128px);
+  width: clamp(98px, 25.4cqw, 169px);
+  aspect-ratio: 104.5 / 26;
   display: grid;
   place-items: center;
   transform: rotate(-8.51deg);
+  /* The blend lives on THIS element, not on the inner <svg>: .about__badge is
+     itself a stacking context (position:relative + z-index:3), so a mix-blend-mode
+     on its child would composite against the badge's own transparent group and
+     silently do nothing. Applied here, the whole ribbon multiplies into the card.
+     Do not add `isolation: isolate` — it would neuter this the same way. */
+  mix-blend-mode: multiply;
   z-index: 3;
 }
 
+/* Plate is #f9d7d7 multiplied into the card, which lands on #f9c6a7 — the same
+   pastel-pink convention the creed chips use, because #e84d2e is far too hot to
+   sit on top of the flame logo. */
 .about__badge-bg {
   grid-area: 1 / 1;
   width: 100%;
   height: 100%;
-  fill: #e84d2e;
-  opacity: 0.88;
+  fill: #f9d7d7;
+  opacity: 1;
 }
 
+/* Ink, not cream: #fff2d9 on the design pink measures 1.39:1. On the multiplied
+   peach #1d1d1d is 10.97:1 — the previous #e84d2e plate only ever got 3.02:1. */
 .about__badge-text {
   grid-area: 1 / 1;
-  padding: 6px 10px;
+  padding: 0 10px;
   font-size: clamp(11px, 1.1vw, 15px);
   font-weight: 800;
   font-style: italic;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: #fff2d9;
+  color: #1d1d1d;
   line-height: 1;
   white-space: nowrap;
+}
+
+/* Dark board keeps the pre-fix paint verbatim: multiply over #1e1914 would
+   resolve to #1d1511 and the ribbon would simply vanish. */
+html[data-theme='dark'] .about__badge {
+  mix-blend-mode: normal;
+}
+
+html[data-theme='dark'] .about__badge-bg {
+  fill: #e84d2e;
+  opacity: 0.88;
+}
+
+html[data-theme='dark'] .about__badge-text {
+  color: #fff2d9;
 }
 
 .about__bio {
