@@ -13,7 +13,7 @@
     type="font/woff2"
     crossorigin
   />
-  <link rel="stylesheet" href="./css/styles.css?v=60" />
+  <link rel="stylesheet" href="./css/styles.css?v=61" />
   <script>
     /* Restore the saved theme before first paint so a reload in dark mode
        does not flash the light palette. */
@@ -204,17 +204,18 @@
 
   <!-- About Me — Light mode v2 (Figma node 2075:373 inside 2042:8) -->
   <section class="about" id="about" aria-labelledby="about-heading">
-    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->
+    <!-- 10-column stepped cream horizon, Figma nodes 2073:335..2074:349: double
+         hump (peak s3, valley s7, tallest s10), amplitude 41px = design 32.5u x1.25 -->
     <div class="about__steps" aria-hidden="true">
-      <span style="--step-y: 63px"></span>
-      <span style="--step-y: 52px"></span>
-      <span style="--step-y: 41px"></span>
-      <span style="--step-y: 57px"></span>
-      <span style="--step-y: 62px"></span>
-      <span style="--step-y: 50px"></span>
-      <span style="--step-y: 40px"></span>
+      <span style="--step-y: 34px"></span>
       <span style="--step-y: 20px"></span>
-      <span style="--step-y: 10px"></span>
+      <span style="--step-y: 6px"></span>
+      <span style="--step-y: 26px"></span>
+      <span style="--step-y: 33px"></span>
+      <span style="--step-y: 30px"></span>
+      <span style="--step-y: 41px"></span>
+      <span style="--step-y: 30px"></span>
+      <span style="--step-y: 20px"></span>
       <span style="--step-y: 0px"></span>
     </div>
 
@@ -234,7 +235,7 @@
             </filter>
             <filter id="bio-paper-texture" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
               <feTurbulence type="fractalNoise" baseFrequency="0.032" numOctaves="4" seed="19" result="clouds" />
-              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.62  0 0 0 0 0.24  0 0 0 0.26 0" result="tintedClouds" />
+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 1  0 0 0 0 0.867  0 0 0 0 0.508  0 0 0 0.13 0.13" result="tintedClouds" />
               <feComposite in="tintedClouds" in2="SourceGraphic" operator="in" result="clippedClouds" />
               <feBlend in="SourceGraphic" in2="clippedClouds" mode="multiply" />
             </filter>

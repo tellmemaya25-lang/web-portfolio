@@ -92,7 +92,9 @@ def media_blocks(cond):
     return out
 
 def lab(c255):
-    r, g, b = [lin(c / 255) for c in c255]
+    # lin() already normalises 0-255 -> linear; dividing here too made every dE76 collapse
+    # toward 0 (the dark-plate check reported 0.01 where the true value is 2.48).
+    r, g, b = [lin(c) for c in c255]
     x = (0.4124*r + 0.3576*g + 0.1805*b) / 0.95047
     y = 0.2126*r + 0.7152*g + 0.0722*b
     z = (0.0193*r + 0.1192*g + 0.9505*b) / 1.08883
@@ -274,7 +276,7 @@ refs = dict(re.findall(r'(styles\.css|main\.js)\?v=(\d+)', HTML))
 # css/styles.css, bump it and update
 # this line -- a stale assertion is worse than none, and forgetting the bump is the classic
 # "the fix is in main and the browser still shows the old paint" bug on a no-build static site.
-chk('html: styles.css cache ref is v60 (dc31297)', refs.get('styles.css') == '60', str(refs))
+chk('html: styles.css cache ref is v61 (Ask-31 texture/placement pass)', refs.get('styles.css') == '61', str(refs))
 chk('html: cache ref moved forward from the v59 base', int(refs.get('styles.css', 0)) > 59, str(refs))
 chk('html: main.js left at v24 (no JS in this change)', refs.get('main.js') == '24', str(refs))
 
@@ -350,11 +352,58 @@ def _git(*args):
 # Skipping is honest only if it is reported: a probe run against a copy with no .git directory has
 # no history to compare against, so these two checks would "fail" for the wrong reason. The content
 # assertions above carry the load either way -- verified by re-running every probe outside a repo.
+# dc31297 no longer pins these files byte-for-byte: Ask-31 legitimately edits them. The pin
+# becomes a frozen ALLOW-LIST of the exact lines that may differ -- same protective power (an
+# edit outside the contract still fails), and it documents the delta instead of forbidding it.
+ALLOW_DELTA = {
+    'css/styles.css': [
+        '-/* 10-column ascending cream staircase (Figma nodes 2073:335..2074:349) */',
+        '+/* 10-column cream staircase (Figma nodes 2073:335..2074:349).',
+        '+   The design is NOT a monotone ramp: strip tops (group units) are',
+        '+   16, 5, -6, 10, 15, 13, 22, 13, 5, -11 -> a peak at strip 3, a valley at strip 7,',
+        "+   then a taller climb to strip 10. Measured off the canvas screenshot the field's",
+        '+   top edge steps 184, 169, 155, 176, 182, 167, 154 (span 30px = 32.5 units =',
+        '+   40.7 CSS px @1280). --step-y below is (t_i + 11) x 1.25, so the bottoms stay',
+        '+   flush at top+height (inside the cream, never a floating tab) and only the',
+        '+   silhouette moves: the container box is untouched, nothing else shifts. */',
+        '-    ellipse at 50% 50%,',
+        '+    ellipse closest-side at 50% 50%,',
+        '-    rgba(245, 240, 224, 0) 78%',
+        '+    rgba(245, 240, 224, 0) 100%',
+    ],
+    'index.html': [
+        '-  <link rel="stylesheet" href="./css/styles.css?v=60" />',
+        '+  <link rel="stylesheet" href="./css/styles.css?v=61" />',
+        '-    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->',
+        '+    <!-- 10-column stepped cream horizon, Figma nodes 2073:335..2074:349: double',
+        '+         hump (peak s3, valley s7, tallest s10), amplitude 41px = design 32.5u x1.25 -->',
+        '-              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.62  0 0 0 0 0.24  0 0 0 0.26 0" result="tintedClouds" />',
+        '+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 1  0 0 0 0 0.867  0 0 0 0 0.508  0 0 0 0.13 0.13" result="tintedClouds" />',
+    # 41px is deliberately absent from both lists: strip 3's old value equals strip 7's new
+    # one, so git collapses those two lines out of the diff. The full sequence is pinned in
+    # section 10 ('steps: reproduce the Figma top profile'), which is the real contract.
+    ] + ['-      <span style="--step-y: %dpx"></span>' % v for v in (63, 52, 57, 62, 50, 40, 20, 10)]
+      + ['+      <span style="--step-y: %dpx"></span>' % v for v in (34, 20, 6, 26, 33, 30, 20)],
+}
 if _git('rev-parse', '--git-dir') and _git('rev-parse', 'dc31297:css/styles.css'):
     for _f in _PINNED:
-        _want, _got = _git('rev-parse', 'dc31297:' + _f), _git('hash-object', _f)
-        chk('undo: %s byte-identical to dc31297' % _f, bool(_want) and _want == _got,
-            '%s vs %s' % (_got[:7], (_want or '?')[:7]))
+        _d = _git('diff', '-U0', 'dc31297', '--', _f) or ''
+        _chg = [l for l in _d.split('\n')
+                if l[:1] in '+-' and not l.startswith(('+++', '---'))]
+        _bad = [l for l in _chg if l not in ALLOW_DELTA[_f]]
+        chk('%s: changes confined to the Ask-31 delta' % _f, not _bad,
+            'unexpected: %s' % [l[:58] for l in _bad[:3]] if _bad
+            else '%d changed line(s), all allowed' % len(_chg))
+        # Completeness is checked by CATEGORY, not by exact line: git collapses a '-'/'+'
+        # pair when the same text already exists elsewhere in the block (strip 3's old 41px
+        # equals strip 7's new one), so an exact-line contract would fail for reasons that
+        # have nothing to do with the source. The exact sequence is pinned in section 10.
+        _plus = [l for l in _chg if l[0] == '+']
+        _cat = {'css/styles.css': ['closest-side', '245, 240, 224', 'NOT a monotone ramp'],
+                'index.html': ['--step-y', '0.867', 'styles.css?v=61', 'double']}[_f]
+        _gone = [c for c in _cat if not any(c in l for l in _plus)]
+        chk('%s: every contracted edit landed' % _f, not _gone,
+            'absent: %s' % _gone if _gone else '%d added line(s)' % len(_plus))
     # inside the git guard: outside one, git hash-object still answers but there is nothing to
     # compare to, and an unguarded equality check then fails for every copy -- a false alarm that
     # trains people to ignore the gate.
@@ -390,6 +439,74 @@ chk('css: braces balanced', CSS.count('{') == CSS.count('}'),
     '%d/%d' % (CSS.count('{'), CSS.count('}')))
 chk('html: tags balanced for svg', HTML.count('<svg') == HTML.count('</svg>'),
     '%d/%d' % (HTML.count('<svg'), HTML.count('</svg>')))
+
+# ── 10. Ask-31: skyline shape, card paper texture, wash ellipse ────────────────
+# Design truth for the horizon is the rect tops of Figma nodes 2073:335..2074:349
+# [JSON] (16, 5, -6, 10, 15, 13, 22, 13, 5, -11 group units), cross-checked against the
+# field's top edge measured off the canvas screenshot [PX-D] (184,169,155,176,182,167,154;
+# span 30px = 40.7 CSS px @1280). --step-y is (t_i + 11) x 1.25.
+STEP_DESIGN = [34, 20, 6, 26, 33, 30, 41, 30, 20, 0]
+tops = [int(v) for v in re.findall(r'--step-y:\s*(\d+)px', HTML)]
+chk('steps: 10 inline --step-y values', len(tops) == 10, tops)
+chk('steps: reproduce the Figma top profile', tops == STEP_DESIGN, tops)
+chk('steps: amplitude == design 40.7 CSS px', tops and max(tops) - min(tops) == 41, tops)
+chk('steps: tallest strip flush with the container top', tops and min(tops) == 0, tops)
+chk('steps: no strip overruns the 80px row', tops and max(tops) + 39 <= 80, tops)
+# the shape, not just the numbers: strip 3 and strip 10 are the two highs, strip 7 the low
+chk('steps: double hump, not a monotone ramp',
+    tops != sorted(tops) and tops != sorted(tops, reverse=True)
+    and tops.index(min(tops)) == 9 and tops[2] == 6 and tops.index(max(tops)) == 6, tops)
+chk('steps: old shipped ramp is gone',
+    not re.search(r'--step-y:\s*(63|52|57|62|40)px', HTML), 'ramp values 63/52/57/62/40')
+st = rule('.about__steps')
+chk('steps: container box unchanged (no layout shift)',
+    prop(st, 'top') == '-64px' and prop(st, 'height') == '80px'
+    and 'repeat(10, 1fr)' in (st or ''), '%s / %s' % (prop(st, 'top'), prop(st, 'height')))
+chk('steps: mobile still scales the offsets, does not reset them',
+    'var(--step-y, 40px) * 0.45' in ' '.join(media_blocks('(max-width:860px)')))
+
+# The card plate: --bio-card-bg is painted then multiplied by #bio-paper-texture. The
+# composite -- not the var -- is what must land on the design's plate (#ffe5b3 [PX-D]).
+mtx = re.search(r'<filter id="bio-paper-texture".*?</filter>', HTML, re.S)
+vals = [float(x) for x in re.search(r'feColorMatrix[^>]*values="([^"]+)"',
+         (mtx.group(0) if mtx else '')).group(1).split()] if mtx else []
+chk('card: bio-paper-texture matrix is 20 values', len(vals) == 20, vals)
+if len(vals) == 20:
+    Tr, Tg, Tb = vals[4], vals[9], vals[14]
+    a_slope, a_off = vals[18], vals[19]
+    amean = a_off + a_slope / 2.0
+    bgc = rgb(card_bg)
+    comp = tuple(int(round(min(255, max(0, c * (1 - amean * (1 - t))))))
+                 for c, t in zip(bgc, (Tr, Tg, Tb)))
+    lo = tuple(int(round(c * (1 - (a_off) * (1 - t)))) for c, t in zip(bgc, (Tr, Tg, Tb)))
+    hi2 = tuple(int(round(c * (1 - (a_off + a_slope) * (1 - t)))) for c, t in zip(bgc, (Tr, Tg, Tb)))
+    chk('card: composited plate == design #ffe5b3 (dE76 < 2)', de76(comp, rgb('#ffe5b3')) < 2,
+        '%s vs #ffe5b3 dE76=%.2f' % (hx(comp), de76(comp, rgb('#ffe5b3'))))
+    chk('card: no red loss (a red tint dulled the gold)', Tr == 1.0, 'Tr=%s' % Tr)
+    chk('card: mottle kept but halved (blue swing 0 < d <= 14)', 0 < lo[2] - hi2[2] <= 14,
+        'B %d..%d (%d)' % (hi2[2], lo[2], lo[2] - hi2[2]))
+    chk('card: overlay alpha never leaves [0,1]', 0 <= a_off and a_off + a_slope <= 1,
+        'a=%.2f..%.2f' % (a_off, a_off + a_slope))
+else:
+    chk('card: bio-paper-texture matrix parseable', False, 'filter or matrix missing')
+
+# Figma 2075:372 maps its unit circle onto the box => an inscribed ellipse. CSS defaults to
+# farthest-corner, which spread the amber ~1.6x past the pool.
+au, aud = rule('.about__aura'), rule("html[data-theme='dark'] .about__aura")
+chk('aura: light ellipse is closest-side', 'closest-side' in (au or ''), prop(au, 'background'))
+chk('aura: dark ellipse is closest-side', 'closest-side' in (aud or ''))
+chk('aura: no default farthest-corner ellipse left in the wash',
+    'ellipse at' not in (au or '') and 'ellipse at' not in (aud or ''))
+chk('aura: light stops stay #eeab2b -> the node end stop #f5f0e0',
+    'rgba(238, 171, 43, 0.42) 0%' in (au or '') and 'rgba(245, 240, 224, 0) 100%' in (au or ''))
+
+# F4 was REJECTED by measurement (design field is flat, lumSD 0.00 [PX-D]): the About cream
+# must not gain its own grain film. These two checks fail if someone re-adds one.
+chk('texture: --texture-image still has exactly one consumer',
+    CSST.count('var(--texture-image)') == 1, CSST.count('var(--texture-image)'))
+chk('texture: no grain pseudo-element bolted onto .about',
+    re.search(r'\.about::(before|after)', CSST) is None)
+
 
 ok = sum(1 for _, c, _ in results if c)
 for name, cond, detail in results:

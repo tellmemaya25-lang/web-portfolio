@@ -1775,7 +1775,14 @@ html[data-theme='dark'] .contact-modal__close:hover {
   transition: background-color 0.35s ease;
 }
 
-/* 10-column ascending cream staircase (Figma nodes 2073:335..2074:349) */
+/* 10-column cream staircase (Figma nodes 2073:335..2074:349).
+   The design is NOT a monotone ramp: strip tops (group units) are
+   16, 5, -6, 10, 15, 13, 22, 13, 5, -11 -> a peak at strip 3, a valley at strip 7,
+   then a taller climb to strip 10. Measured off the canvas screenshot the field's
+   top edge steps 184, 169, 155, 176, 182, 167, 154 (span 30px = 32.5 units =
+   40.7 CSS px @1280). --step-y below is (t_i + 11) x 1.25, so the bottoms stay
+   flush at top+height (inside the cream, never a floating tab) and only the
+   silhouette moves: the container box is untouched, nothing else shifts. */
 .about__steps {
   position: absolute;
   left: 0;
@@ -1822,10 +1829,10 @@ html[data-theme='dark'] .contact-modal__close:hover {
   height: 92%;
   border-radius: 18px;
   background: radial-gradient(
-    ellipse at 50% 50%,
+    ellipse closest-side at 50% 50%,
     rgba(238, 171, 43, 0.42) 0%,
     rgba(241, 206, 133, 0.24) 48%,
-    rgba(245, 240, 224, 0) 78%
+    rgba(245, 240, 224, 0) 100%
   );
   pointer-events: none;
   z-index: 1;
@@ -1833,7 +1840,7 @@ html[data-theme='dark'] .contact-modal__close:hover {
 
 html[data-theme='dark'] .about__aura {
   background: radial-gradient(
-    ellipse at 50% 50%,
+    ellipse closest-side at 50% 50%,
     rgba(238, 171, 43, 0.2) 0%,
     rgba(238, 171, 43, 0.08) 48%,
     rgba(20, 18, 16, 0) 76%
