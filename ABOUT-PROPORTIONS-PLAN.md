@@ -106,7 +106,7 @@ pink would be a regression to 1.39:1. That pairing is the fix — design-correct
 | **F4** | Badge sits over the flame's face (red at 0.88 α hides the logo). | **Resolved as a side-effect, position untouched.** Layer order proves the badge *is* meant to sit above the logo; the occlusion was a paint problem, not a z-order problem. Multiply + pale pink lets the flame read through it. A vertical nudge is offered as a one-line follow-up, deliberately not shipped blind. |
 | **F5** | `--max-width: 1440px` on the board vs a 1024-px artboard (board content 946 → 1.52×). | Correct by design; the site is fluid. No change. |
 | **F6** | `.skill-deck` rest width `22 %`. | **Out of scope** — deck geometry is frozen by standing instruction. |
-| **F7** | Portrait aspect. | **No defect.** `.about__portrait-main` is `width:100%; height:auto` on a `784 × 910` cutout, so its intrinsic ratio is preserved. Earlier suspicion was wrong; verified before writing it up. |
+| **F7** | Portrait aspect. | ~~No defect~~ **WRONG — reopened and fixed (Ask-33).** That check read the *attributes* (`784 × 910`) instead of the file, which was **685 × 1024**. The attributes were the design box; the asset was not. See F7-fix below. The lesson: an attribute is a claim about a file, not the file. |
 | **F8** | Dark theme. | Must not regress: `multiply` of `#f9d7d7` over `--bio-card-bg: #1e1914` gives `#1d1511` (ΔE76 ≈ 1.9 against the card) — the ribbon would **disappear**, even though cream-on-that-plate still measures 16:1. Contrast is the wrong instrument for a *visibility* failure, so the gate asserts colour distance instead. A dark override restoring today's exact declarations is part of the fix. |
 | **F9** | Blend target: `mix-blend-mode` on the inner `<svg>` would have been inert. | **Fixed during review** — see §5a. Shipped on `.about__badge`, guarded by two gate checks and two negative probes. |
 
@@ -272,3 +272,31 @@ mockups, i.e. new artwork) — were never implemented, so nothing about them cha
 named failures** (no tracebacks). New in this revision: the three source trees are pinned by blob
 hash, a half-revert of any single piece fails, `seat`/`flame` geometry is parsed from the clamp
 tops rather than their floors, and a hard-px seat is rejected by an assertion rather than a crash.
+
+
+## F7-fix (Ask-33): the shipped portrait was vertically stretched
+
+`assets/about/portrait-cutout.png` measured **685×1024** (canvas aspect 0.6689) while the
+markup declared **784×910** (0.8615). Decoding the PNG's alpha channel and comparing the
+subject silhouette against the user's replacement file:
+
+| | old asset | replacement (832×1244 raw) |
+|---|---|---|
+| canvas aspect | 0.6689 | 0.6688 |
+| subject bbox **width** / canvas width | **0.838** | **0.839** |
+| subject bbox x-extent | 0.099..0.936 | 0.099..0.936 |
+| subject bbox aspect (w/h) | **0.567** | **0.730** |
+| crown y (top of head) | 1.1% of height | 23.2% |
+
+Identical canvas aspect, identical subject **width**, identical horizontal framing — but 29%
+more height. Same photo, same pose, one resampled non-uniformly: the old asset carries a
+**1.287× vertical stretch**, so the person rendered ~22% too tall and narrow. The replacement
+crop (832×966, aspect 0.8613) restores the design box the markup had been asserting all along,
+and 784/910 is independently corroborated by the design's aura node `2075:372` (362×422 = 0.858).
+
+Applied: lossless crop of the delivered PNG (the 278px discarded band's **max alpha was 2/255**,
+i.e. nothing visible), attributes set to the file's real intrinsic size, `?v=2` on both `src`s.
+No CSS changed: with `width: 100%; height: auto` the box aspect now follows the corrected file,
+so `.about__persona` (`align-items: flex-end`, `min-height: clamp(320px,34vw,470px)`) becomes
+min-height-driven at desktop — the figure sits ~127px shorter, which is the de-stretching, not a
+regression. 11 new gate checks (§12b) decode the PNG with the stdlib only; 9 negative probes.

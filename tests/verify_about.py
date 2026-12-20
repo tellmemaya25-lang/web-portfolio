@@ -504,7 +504,7 @@ def _git(*args):
 # from `git diff -U0 dc31297` at the time of writing; add lines to it deliberately, never silently.
 ALLOW_DELTA = {
     'css/styles.css': ['-/* 10-column ascending cream staircase (Figma nodes 2073:335..2074:349) */', '+/* 10-column cream staircase (Figma nodes 2073:335..2074:349).', '+   The design is NOT a monotone ramp: strip tops (group units) are', '+   16, 5, -6, 10, 15, 13, 22, 13, 5, -11 -> a peak at strip 3, a valley at strip 7,', "+   then a taller climb to strip 10. Measured off the canvas screenshot the field's", '+   top edge steps 184, 169, 155, 176, 182, 167, 154 (span 30px = 32.5 units =', '+   40.7 CSS px @1280). --step-y below is (t_i + 11) x 1.25, so the bottoms stay', '+   flush at top+height (inside the cream, never a floating tab) and only the', '+   silhouette moves: the container box is untouched, nothing else shifts. */', '-    ellipse at 50% 50%,', '+    ellipse closest-side at 50% 50%,', '-    rgba(245, 240, 224, 0) 78%', '+    rgba(245, 240, 224, 0) 100%', '-    ellipse at 50% 50%,', '+    ellipse closest-side at 50% 50%,', '-  margin-top: clamp(-46px, -4vw, -28px);', '-  margin-left: clamp(-6px, -0.4vw, 0px);', '+  /* Ask-32 proportions. Figma 2119:200 "logo" sits at (124.02, 72.47) inside the card', "+     (2119:231: 411x359.5 @ 92,63.5), i.e. 7.79% of the card's width from its left edge and", "+     2.18% of that width below its top edge. The card's own padding (clamp(44px,4.4vw,66px)", '+     left, clamp(52px,5.2vw,72px) top) is measured from the SAME border box, so the margins', '+     have to subtract it -- shipping `margin-left: 7.79cqw` on top of the padding would put', '+     the flame at 89px instead of 32.7px. Negative results are correct: the flame is meant to', "+     rise 26px above the union's visible top edge (y 34.5 units), which is what the comp shows.", '+     Viewport units were the old model (11vw / -4vw) and drift: at 1920 the card is 667px wide', "+     and the design's 33.11% is 220.8px, not the 152px the clamp caps at. */", '+  margin-top: calc(2.18cqw - clamp(52px, 5.2vw, 72px));', '+  margin-left: calc(7.79cqw - clamp(44px, 4.4vw, 66px));', "+  /* 136.073 / 411 = 33.11% of the card, read out of the committed asset's own box. */", '+  width: clamp(100px, 33.11cqw, 220px);', "+  /* Ask-32: the plate's bbox is at (147.09, 136.93) inside the 411x359.5 card, so its left", "+     edge is 13.40% of the card's width from the card's left edge and its top 17.87% of that", "+     width below the card's top edge. Subtracting the card's padding (which is measured from", '+     the same border box) gives the margins. The card is 439px wide at 1280vw (its real grid', '+     width: --hero-margin-left/right are clamp(22px,4.07vw,76px) and clamp(22px,3.84vw,72px)),', '+     so the plate belongs 58.8px in and 78.4px down, which after the padding (56.3 / 66.6) is', '+     margin-left 2.5px and margin-top 11.8px -- the ribbon was sitting ~32px lower than the comp.', '+     The old margin-left of 0 looked harmless only because the 56.3px padding was already doing', '+     most of the inset; on a 668px card at 1920vw a 0 inset is 6.6% instead of 13.40%. */', '+  margin-top: calc(17.87cqw - clamp(52px, 5.2vw, 72px));', '+  margin-left: calc(13.4cqw - clamp(44px, 4.4vw, 66px));', '-  fill: #f9d7d7;', "+  /* Ask-31 (user's call, 2026-12-20): the node stores #f9d7d7 + MULTIPLY -- kept in", '+     assets/about/about-badge.svg untouched, that file is still the design truth for the', '+     SHAPE -- but the comp RENDERS #e45430, and no #f9d7d7 multiply can reach it across the', '+     backdrops this ribbon crosses (#f9c197 over the card, #f9ccb7 over the field; dE76 52 and', '+     56). #e4553d under the same multiply reproduces the comp instead: #e44c2b over the card,', '+     #e45134 over the field, dE76 3.6 / 2.9 from #e45430. See ABOUT-TEXTURE-PLAN.md section 3.', '+     KNOWN COST, measured: where the ribbon crosses the flame (#9a3333 -> #8a110c) the ink', '+     text drops to 1.74:1, and 1.16:1 on the #1a1717 strokes. It was 2.15:1 with the old', '+     plate, so this is worse but not new; cream text would be 8.75:1 there instead. */', '+  fill: #e4553d;', ''],
-    'index.html': ['-  <link rel="stylesheet" href="./css/styles.css?v=60" />', '+  <link rel="stylesheet" href="./css/styles.css?v=63" />', '-    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->', '+    <!-- 10-column stepped cream horizon, Figma nodes 2073:335..2074:349: double', '+         hump (peak s3, valley s7, tallest s10), amplitude 41px = design 32.5u x1.25 -->', '-      <span style="--step-y: 63px"></span>', '-      <span style="--step-y: 52px"></span>', '+      <span style="--step-y: 34px"></span>', '+      <span style="--step-y: 20px"></span>', '+      <span style="--step-y: 6px"></span>', '+      <span style="--step-y: 26px"></span>', '+      <span style="--step-y: 33px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 57px"></span>', '-      <span style="--step-y: 62px"></span>', '-      <span style="--step-y: 50px"></span>', '-      <span style="--step-y: 40px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 10px"></span>', '-              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.62  0 0 0 0 0.24  0 0 0 0.26 0" result="tintedClouds" />', '+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 1  0 0 0 0 0.867  0 0 0 0 0.508  0 0 0 0.13 0.13" result="tintedClouds" />', ''],
+    'index.html': ['-  <link rel="stylesheet" href="./css/styles.css?v=60" />', '+  <link rel="stylesheet" href="./css/styles.css?v=63" />', '-    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->', '+    <!-- 10-column stepped cream horizon, Figma nodes 2073:335..2074:349: double', '+         hump (peak s3, valley s7, tallest s10), amplitude 41px = design 32.5u x1.25 -->', '-      <span style="--step-y: 63px"></span>', '-      <span style="--step-y: 52px"></span>', '+      <span style="--step-y: 34px"></span>', '+      <span style="--step-y: 20px"></span>', '+      <span style="--step-y: 6px"></span>', '+      <span style="--step-y: 26px"></span>', '+      <span style="--step-y: 33px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 57px"></span>', '-      <span style="--step-y: 62px"></span>', '-      <span style="--step-y: 50px"></span>', '-      <span style="--step-y: 40px"></span>', '+      <span style="--step-y: 30px"></span>', '-      <span style="--step-y: 10px"></span>', '-              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 0.86  0 0 0 0 0.62  0 0 0 0 0.24  0 0 0 0.26 0" result="tintedClouds" />', '+              <feColorMatrix in="clouds" type="matrix" values="0 0 0 0 1  0 0 0 0 0.867  0 0 0 0 0.508  0 0 0 0.13 0.13" result="tintedClouds" />', '-            src="./assets/about/portrait-cutout.png"', '+            src="./assets/about/portrait-cutout.png?v=2"', '-            width="784"', '-            height="910"', '+            width="832"', '+            height="966"', '-            src="./assets/about/portrait-cutout.png"', '+            src="./assets/about/portrait-cutout.png?v=2"', '-            width="784"', '-            height="910"', '+            width="832"', '+            height="966"', ''],
 }
 if _git('rev-parse', '--git-dir') and _git('rev-parse', 'dc31297:css/styles.css'):
     for _f in _PINNED:
@@ -560,6 +560,96 @@ chk('css: braces balanced', CSS.count('{') == CSS.count('}'),
     '%d/%d' % (CSS.count('{'), CSS.count('}')))
 chk('html: tags balanced for svg', HTML.count('<svg') == HTML.count('</svg>'),
     '%d/%d' % (HTML.count('<svg'), HTML.count('</svg>')))
+
+# ── 12b. Portrait asset (Ask-33 replacement) ──────────────────────────────
+# The shipped cutout was 685x1024 on a 0.6689 canvas: the same canvas aspect as the
+# source photo, but the subject inside it measured 574x1013 (aspect 0.567) against the
+# replacement's 698x956 (0.730) at an identical subject WIDTH and identical horizontal
+# framing (both 0.099..0.936 of the canvas). Same width, 29% more height => the old file
+# was resampled non-uniformly (1.287x vertical stretch), so the person rendered ~22% too
+# tall. The replacement is cropped to the box aspect the markup already declared
+# (784/910 = 0.8615), which the design's aura node 2075:372 (362x422 = 0.858) corroborates.
+# These checks decode the PNG with the stdlib only (no PIL in the runtime python) so a
+# future re-export cannot quietly restore the stretch, the dead headroom band, or a
+# flattened (opaque) matte.
+def png_rgba(path):
+    raw = path.read_bytes()
+    if raw[:8] != b'\x89PNG\r\n\x1a\n':
+        return None
+    import zlib
+    i, idat, hdr = 8, b'', None
+    while i + 8 <= len(raw):
+        ln = int.from_bytes(raw[i:i+4], 'big'); typ = raw[i+4:i+8]
+        body = raw[i+8:i+8+ln]; i += 12 + ln
+        if typ == b'IHDR': hdr = body
+        elif typ == b'IDAT': idat += body
+        elif typ == b'IEND': break
+    if hdr is None: return None
+    w, h = int.from_bytes(hdr[0:4], 'big'), int.from_bytes(hdr[4:8], 'big')
+    depth, ctype, _, _, inter = hdr[8], hdr[9], hdr[10], hdr[11], hdr[12]
+    if (depth, ctype, inter) != (8, 6, 0):
+        return (w, h, None, 'colour type %s, depth %s, interlace %s' % (ctype, depth, inter))
+    stride = w * 4
+    data = zlib.decompress(idat)
+    prev = bytearray(stride); rows = []
+    def paeth(a, b, c):
+        pp = a + b - c; pa, pb, pc = abs(pp - a), abs(pp - b), abs(pp - c)
+        return a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+    o = 0
+    for _ in range(h):
+        f = data[o]; o += 1
+        cur = bytearray(data[o:o+stride]); o += stride
+        if f == 1:
+            for x in range(4, stride): cur[x] = (cur[x] + cur[x-4]) & 255
+        elif f == 2:
+            for x in range(stride): cur[x] = (cur[x] + prev[x]) & 255
+        elif f == 3:
+            for x in range(stride): cur[x] = (cur[x] + ((cur[x-4] if x >= 4 else 0) + prev[x]) // 2) & 255
+        elif f == 4:
+            for x in range(stride):
+                a = cur[x-4] if x >= 4 else 0; b = prev[x]; c = prev[x-4] if x >= 4 else 0
+                cur[x] = (cur[x] + paeth(a, b, c)) & 255
+        rows.append(bytes(cur)); prev = cur
+    return (w, h, rows, None)
+
+PURL = re.search(r'src="\./assets/about/portrait-cutout\.png([^"]*)"', HTML)
+chk('portrait: referenced from ./assets/about/portrait-cutout.png with a cache-bust query',
+    PURL is not None and PURL.group(1).startswith('?v='), PURL.group(1) if PURL else 'no reference')
+pt = ROOT / 'assets/about/portrait-cutout.png'
+chk('portrait: file exists on disk', pt.is_file(), str(pt))
+info = png_rgba(pt) if pt.is_file() else None
+chk('portrait: decodes as an 8-bit RGBA PNG (a matte, not a flattened photo)',
+    info is not None and info[2] is not None, info[3] if info and info[2] is None else 'unreadable')
+if info and info[2] is not None:
+    pw, ph, rows, _ = info
+    alpha = [[rows[y][x*4+3] for x in range(pw)] for y in range(ph)]
+    solid = [sum(1 for v in r if v >= 200) for r in alpha]
+    tot = pw * ph
+    frac_t = sum(1 for r in alpha for v in r if v == 0) / tot
+    frac_s = sum(solid) / tot
+    chk('portrait: file aspect matches the declared design box 784/910 (no re-stretch)',
+        abs((pw / ph) - 784 / 910) / (784 / 910) < 0.01, '%d/%d = %.4f vs 0.8615' % (pw, ph, pw / ph))
+    attrs = re.findall(r'class="about__portrait-(?:main|shadow)"[^>]*width="(\d+)"\s+height="(\d+)"',
+                       HTML, re.S)
+    chk('portrait: HTML width/height attributes equal the file intrinsic size',
+        len(attrs) == 2 and all((int(a), int(b)) == (pw, ph) for a, b in attrs),
+        '%s vs %dx%d' % (attrs, pw, ph))
+    chk('portrait: still a cutout (>=20% fully transparent, <=90% solid)',
+        0.20 < frac_t and frac_s <= 0.90, 'transparent %.1f%% solid %.1f%%' % (100*frac_t, 100*frac_s))
+    crown = next((y for y, v in enumerate(solid) if v >= 2), None)
+    chk('portrait: crown sits within the top 3% of the canvas (no dead headroom band)',
+        crown is not None and crown / ph < 0.03, 'crown at %.1f%% of height' % (100 * (crown or 0) / ph))
+    ys = [y for y, v in enumerate(solid) if v >= 2]
+    xs = [x for y in range(ph) for x, v in enumerate(alpha[y]) if v >= 200]
+    bx0, bx1, by0, by1 = min(xs), max(xs), min(ys), max(ys)
+    chk('portrait: subject bottom still reaches the canvas edge (the creed overlap)',
+        (ph - 1 - by1) / ph < 0.01, 'bottom pad %.2f%%' % (100*(ph-1-by1)/ph))
+    chk('portrait: horizontal framing preserved at 0.099..0.936 of the canvas',
+        abs(bx0 / pw - 0.099) < 0.02 and abs(bx1 / pw - 0.936) < 0.02,
+        '%.3f..%.3f' % (bx0 / pw, bx1 / pw))
+    chk('portrait: subject bbox aspect is undistorted (0.68..0.80, was 0.567 stretched)',
+        0.68 <= (bx1-bx0+1) / (by1-by0+1) <= 0.80,
+        '%.4f' % ((bx1-bx0+1) / (by1-by0+1)))
 
 # ── 10. Ask-31: skyline shape, card paper texture, wash ellipse ────────────────
 # Design truth for the horizon is the rect tops of Figma nodes 2073:335..2074:349
