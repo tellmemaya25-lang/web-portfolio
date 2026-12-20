@@ -1786,6 +1786,12 @@ html[data-theme='dark'] .contact-modal__close:hover {
      `gap` below AND by the persona's downward drop. They must be the same number or the
      "snug against the edge" claim drifts the moment someone nudges the gap. */
   --inner-gap: 28px;
+  /* Ask-39: how far the cutout stands INTO the bio card past its top edge, on top of the gap
+     Ask-38 already closed. Budgeted, not guessed: in image-25.png (573 CSS px, 1x) her canvas
+     hem was at y=462 and the ABOUT ME plate's top at y=509 -- 47px of clearance. Ask-38 spends
+     28 of it, so 12 more still leaves the plate 7px clear. The gate asserts the sum stays under
+     47, which is what keeps "move her into the card" from ever covering the logo. */
+  --profile-overlap: 12px;
   /* Ask-37: the black creed band's own height, computed from the SAME clamp()s .creed uses
      (2 x padding + line-height x font-size + the 1px top border). It is not a magic number:
      the profile's bottom-edge anchor below is measured against it, and tests/verify_about.py
@@ -2490,7 +2496,7 @@ html[data-theme='dark'] .about__bio {
        2.3). `top` on a position:relative grid item shifts the cluster visually and leaves the
        row height -- and so the card's position -- untouched, and it carries the aura, HOBBY and
        MUSIKA with the cutout so they cannot drift apart from each other. */
-    top: var(--inner-gap);
+    top: calc(var(--inner-gap) + var(--profile-overlap));
   }
 
   .about__portrait {

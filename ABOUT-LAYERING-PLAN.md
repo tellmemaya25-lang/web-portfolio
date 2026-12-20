@@ -237,10 +237,54 @@ Two tokens make that non-drifting:
 
 ---
 
+## 4ter. Ask-39 — the dark-theme crop, and pushing her INTO the card (`v67`)
+
+`image-26.png` is 368 × 442. It is **not** a 1:1 CSS-px screenshot: the flame's rendered height is
+fixed by CSS (`clamp(100px, 33.11cqw, 220px)` × 186/128) at ≈156–186 CSS px, but its pink pixels run
+≥200 in the crop — so the capture is **2× DPR**, i.e. ~368–430 CSS px wide.
+
+With that, two facts fall out:
+
+| measured (device px) | in CSS px | what it is |
+| --- | --- | --- |
+| cutout hem at y=171 → card top at y=226 | **27.5** | exactly the 28px `gap` that **Ask-38 / `v66` already removed** — so this crop predates the fix that is now live |
+| the band y=172–225 reads (17,15,13) against page `#141210` (20,18,16) | 3–4 units darker | **not layout space**: it is `.about__portrait-main`'s `filter: drop-shadow(0 28px 24px rgba(0,0,0,0.25))`, which on a near-black background reads as an empty strip rather than a shadow |
+
+So the crop showed a stale paint *and* a dark-theme artifact. Both worth knowing before changing
+geometry.
+
+**The change:** she no longer stops flush with the card's top edge, she stands into it —
+
+```css
+--profile-overlap: 12px;                                   /* new token, declared once */
+.about__persona { top: calc(var(--inner-gap) + var(--profile-overlap)); }   /* 28 + 12 = 40 */
+```
+
+12 is budgeted, not guessed. In `image-25.png` (573 CSS px, 1×) her hem was at y=462 and the ABOUT ME
+plate's top at y=509 — **47px of clearance**. Ask-38 spends 28 of it; 12 more still leaves the plate
+7px clear. `tests/verify_about.py` asserts `28 + overlap ≤ 47`, so raising this knob cannot silently
+cover the logo you also want the texture seen through. Still `top`, never `transform` (GSAP owns it),
+still no re-scaling on mobile (`width: var(--fig-w)`), still `≤860` only.
+
+**Not done, deliberately:**
+- No dark-theme rule for the drop-shadow. The shadow is a light-cream affordance; on `#141210` it is
+  invisible as a shadow and only smears the background. The honest fix is a theme-scoped
+  `--portrait-shadow`, which belongs with the textured radial below her (§4) — that radial is exactly
+  what stops the black shirt dissolving into a black field. Say the word and I'll do both together.
+- No mobile size change (see §4bis).
+
+---
+
 ## 5. Verification
 
-- `python3 tests/verify_about.py` → **228 PASS / 228** (section 14 = Ask-37, section 15 = Ask-38;
-  the `v64 → v65 → v66` pin and its `ALLOW_DELTA` were regenerated from `git diff -U0 dc31297`).
+- `python3 tests/verify_about.py` → **237 PASS / 237** (§14 Ask-37, §15 Ask-38, §16 Ask-39 (section 14 = Ask-37, section 15 = Ask-38;
+  the `v64 → v65 → v66 → v67` pin and its `ALLOW_DELTA` were regenerated from `git diff -U0 dc31297`).
+- **9 Ask-39 probes**, each caught by a named check: overlap 0 / 40 / declared twice / written as a
+  literal in `top` / written as a `transform` / leaked into the 861–1080 block, the figure re-scaled,
+  a stale cache ref, and a dark-theme `.about__persona` override.
+  Two of my own checks were broken by that round and fixed: one ended in `or True` (could never
+  fail), and the dark-theme guard scanned *inside* the braces when the selector it must catch sits
+  *before* them — it passed on the very probe written to fail it.
 - **17 Ask-38 negative probes**, each caught by a named check: `top` → literal 28px, `gap` → literal,
   `--inner-gap` declared twice, `top` → `transform`, hobby `left` → hard-coded 153px, the +16px inset
   removed, `--fig-w` resized to 340px, the figure's width re-inlined, `min-height` dropped, a `top`/
