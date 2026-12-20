@@ -119,18 +119,46 @@ hue — is what makes the shipped ribbon look pale. Numbers for both options are
 
 ## 2. What ships in this pass
 
-X1 (ten inline values), X2 (one `feColorMatrix`), X3 (two gradient declarations), cache bump
-`styles.css?v=60 → 61`. No asset edits, no JS, no `--about-bg` / `--bio-card-bg` change, no
+X1 (ten inline values), X2 (one `feColorMatrix`), X3 (two gradient declarations), X5 (the
+`#e4553d` ribbon plate, §3), cache bump `styles.css?v=60 → 61 → 62`. No asset edits, no JS, no
 change to `.about__steps` geometry, `.deck-card__tag`, or any `min()`/`object-position` value
 that the "undo" reverted.
 
-## 3. Open — for the user
+## 3. Ribbon plate — DECIDED: option (c), shipped as X5
 
-Ribbon plate: (a) keep `#f9d7d7` × multiply (peach `#f9ccb7`, ink text 10.4:1), (b) paint the
-design's measured `#e45430`-equivalent solid (cream 3.5:1 / ink 4.4:1, but the comp's colour),
-or (c) multiply with a deeper plate (`#e4553d`) so the composite lands on `#e45430` over both
-backdrops while keeping the JSON's blend mode. (b) and (c) reverse a decision already reviewed
-in `dc31297`, so they ship only on request.
+The three options were (a) keep `#f9d7d7` × multiply, (b) solid comp red with no blend, (c) keep
+the node's multiply and deepen the plate. **The user chose (c)** on 2026-12-20:
+`.about__badge-bg { fill: #e4553d }`, `mix-blend-mode: multiply` and the ink label exactly as
+`dc31297` shipped them. `assets/about/about-badge.svg` is untouched and still exports `#f9d7d7`
+— the asset stays the design truth for the *shape*, and the gate now asserts it (`design:
+about-badge.svg still exports the node fill`), so re-encoding it is a failing state. This is the
+same split as X2: the var/asset is history, the composite is what the eye sees.
+
+| backdrop | composite | ΔE76 vs the comp's `#e45430` | ink `#1d1d1d` | cream `#fff2d9` |
+|---|---|---|---|---|
+| union plate `#ffe5b3` | `#e44c2b` | **3.60** | 4.31:1 | 3.53:1 |
+| page field `#fff2d9` | `#e45134` | **2.85** | 4.44:1 | 3.43:1 |
+| flame `#9a3333` | `#8a110c` | 29.6 | **1.74:1** | 8.75:1 |
+| flame stroke `#1a1717` | `#170806` | 85.3 | **1.16:1** | 17.65:1 |
+
+The old `#f9d7d7` plate measured ΔE76 **52.0** from `#e45430` over the union — a visually
+different ribbon, which is the disagreement that made the question worth asking.
+
+**Cost of (c), stated plainly.** `.about__badge-text` is `clamp(11px, 1.1vw, 15px)` at weight
+800, i.e. *not* WCAG-large (that needs ≥ 18.66 px bold), so 4.31:1 sits a hair under the 4.5:1
+AA-normal bar rather than clearing it. And where the ribbon crosses the flame the ink drops to
+**1.74:1** (1.16:1 on the dark stroke paths) — soft-to-invisible lettering in that band. That is
+not new (`#f9d7d7` over `#9a3333` was already 2.15:1) but the deeper plate makes it worse, and
+the flame backs most of the ribbon's box in the shipped layout: `.about__badge` is
+`clamp(98px, 25.4cqw, 169px)` against a 152 px `.about__flame`, same grid column and row, so the
+overlap is real rather than theoretical.
+
+Two checks pin the decision instead of approving it: `a11y: ink is NOT AA-normal at 15px` and
+`a11y: KNOWN RISK ink over the flame crossing is ~1.74:1 (tripwire)`, which fails if the figure
+moves so the choice gets re-read. The one-line alternative, if you want it:
+`.about__badge-text { color: #fff2d9 }` — the design's own answer (node `2081:624`, cream with
+`blendMode SCREEN`), 8.75:1 over the flame, 3.53:1 over the plate.
+
 
 ## 4. Verification, and its limits
 
@@ -138,16 +166,22 @@ There is no browser in this sandbox (no chromium/firefox/playwright) and Figma's
 outside the egress allowlist, so nothing here is a screenshot diff: **[PX-D]** numbers are pixel
 values read off the attached Figma canvas screenshot with ImageMagick, **[JSON]** numbers are the
 REST API's own geometry, and the shipped side is verified statically — `tests/verify_about.py`
-grows to cover X1/X2/X3 plus negative probes (old ramp values absent, ramp is not monotone, no
+grows to cover X1/X2/X3/X5 plus negative probes (old ramp values absent, ramp is not monotone, no
 new `--texture-image` consumer, no farthest-corner gradient left in the About block, ΔE of the
 predicted composite vs the design plate, cache ref). Served-vs-disk is checked with `cmp`.
 Actual rendered pixels still need one human look at the live preview.
 
-Gate result: **113 / 113 PASS** (was 91; +22 for X1/X2/X3, the F4 rejection guards, and the
-delta allow-list). 12 negative probes in `/tmp/neg4` each exit non-zero with a named check:
-old ramp restored, monotone ramp, flat horizon, tint reverted, coarse mottle, farthest-corner
-reverted, a `.about::after` grain layer added, `--bio-card-bg` changed, stale cache ref, band
-box moved, deck-tag touched, wash stops altered.
+Gate result: **119 / 119 PASS** (was 91; +28 for X1–X5, the F4 rejection guards, and the delta
+allow-list). 18 negative probes across `/tmp/neg4` and `/tmp/neg5`, each exiting non-zero with a
+named check. `/tmp/neg4`: old ramp restored, monotone ramp, flat horizon, tint reverted, coarse
+mottle, farthest-corner reverted, a `.about::after` grain layer added, `--bio-card-bg` changed,
+stale cache ref, band box moved, deck-tag touched, wash stops altered. `/tmp/neg5`: plate
+reverted, plate set to an arbitrary red, **badge asset re-encoded** (three checks), label flipped
+to cream, second stale cache ref, blend mode removed.
+
+One probe failed to fire at first and the *probe* was wrong, not the gate: `n4-text-cream`
+prepended a `color` declaration, and `prop()` reads the last one (CSS last-wins), so the
+stylesheet genuinely still said ink. Rewritten to edit the declaration in place it fails three.
 
 **A gate bug found while writing this:** `lab()` in `tests/verify_about.py` divided each
 channel by 255 and then called `lin()`, which divides again — so every ΔE76 the suite reports

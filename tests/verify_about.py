@@ -124,8 +124,14 @@ chk('design: badge/card ratio is 25.4%', abs(RATIO - 25.42) < 0.05, 'RATIO=%.2f'
 # ── 2. .about__badge-bg paints exactly what the design exports ───────────────
 bg = rule('.about__badge-bg')
 chk('css: .about__badge-bg rule exists', bg is not None)
-chk('css: badge fill == design fill', hexs(prop(bg, 'fill')) == DESIGN_FILL,
-    'got=%s want=%s' % (prop(bg, 'fill'), DESIGN_FILL))
+# Ask-31: the CSS no longer mirrors the node's stored fill. The asset stays the design truth
+# for the SHAPE (never re-encoded); the paint is tuned to what the comp actually renders.
+PLATE_LIGHT = '#e4553d'
+DESIGN_RED = '#e45430'          # the ribbon's colour measured off the canvas screenshot [PX-D]
+chk('design: about-badge.svg still exports the node fill (asset untouched)',
+    DESIGN_FILL == '#f9d7d7', DESIGN_FILL)
+chk('css: badge fill is the Ask-31 plate', hexs(prop(bg, 'fill')) == PLATE_LIGHT,
+    'got=%s want=%s' % (prop(bg, 'fill'), PLATE_LIGHT))
 chk('css: badge no longer paints #e84d2e in light', hexs(prop(bg, 'fill')) != '#e84d2e')
 chk('css: badge opacity is 1 (design has none)', prop(bg, 'opacity') == '1', prop(bg, 'opacity'))
 chk('css: badge bg still fills its box', prop(bg, 'width') == '100%' and prop(bg, 'height') == '100%')
@@ -213,23 +219,50 @@ chk('css: blend backdrop intact (card positioned + z-index, union z-index 1)',
     '%s/%s' % (prop(bc, 'position'), prop(bc, 'z-index')))
 chk('css: bio-card keeps position:relative (Union inset:0 anchor)', prop(bc, 'position') == 'relative')
 
-# ── 5. contrast, computed from the stylesheet's own values ─────────────────
+# ── 5. the plate composite + contrast, from the stylesheet's own values ──────
 bt = rule('.about__badge-text')
 card_bg = hexs(re.search(r'(?m)^[ \t]*--bio-card-bg:[ \t]*(#\w{6})', CSS).group(1))
+page_bg = hexs(re.search(r'(?m)^[ \t]*--about-bg:[ \t]*(#\w{6})', CSS).group(1))
 ink = hexs(prop(bt, 'color'))
 chk('css: badge text is ink, not cream, in light', ink == '#1d1d1d', str(ink))
 chk('css: text no longer drives the box height', prop(bt, 'padding') == '0 10px', prop(bt, 'padding'))
-plate = mul(rgb(card_bg), rgb(DESIGN_FILL))
-notes.append('light plate = multiply(%s, %s) = %s' % (card_bg, DESIGN_FILL, hx(plate)))
-r_light = cr(plate, rgb(ink))
-chk('a11y: light badge text >= 7:1', r_light >= 7, '%.2f:1' % r_light)
-r_bad = cr(plate, rgb('#fff2d9'))
-chk('a11y: cream-on-design-pink would FAIL (proves the flip)', r_bad < 2, '%.2f:1' % r_bad)
-page_bg = hexs(re.search(r'(?m)^[ \t]*--about-bg:[ \t]*(#\w{6})', CSS).group(1))
-r_mobile = cr(mul(rgb(page_bg), rgb(DESIGN_FILL)), rgb(ink))
-chk('a11y: ribbon over page bg (mobile) >= 7:1', r_mobile >= 7, '%.2f:1' % r_mobile)
-notes.append('mobile plate = multiply(%s, %s) = %s -> %.2f:1' %
-             (page_bg, DESIGN_FILL, hx(mul(rgb(page_bg), rgb(DESIGN_FILL))), r_mobile))
+# backdrops the ribbon actually crosses, in shipped-paint terms (not the raw vars):
+# the union plate is X2's composite, and the flame asset's dominant fill is parsed, not typed.
+union_plate = '#ffe5b3'
+FLAME = (ROOT / 'assets/about/flame-emblem.svg').read_text()
+flame_fill = hexs(re.search(r'fill="(#\w{6})"', FLAME).group(1))
+flame_line = hexs(re.findall(r'fill="(#\w{6})"', FLAME)[-1])
+p_card, p_field = mul(rgb(union_plate), rgb(PLATE_LIGHT)), mul(rgb(page_bg), rgb(PLATE_LIGHT))
+p_flame = mul(rgb(flame_fill), rgb(PLATE_LIGHT))
+chk('design: plate over the card lands on the comp red (dE76 < 4)',
+    de76(p_card, rgb(DESIGN_RED)) < 4, '%s dE76=%.2f' % (hx(p_card), de76(p_card, rgb(DESIGN_RED))))
+chk('design: plate over the field lands on the comp red (dE76 < 4)',
+    de76(p_field, rgb(DESIGN_RED)) < 4, '%s dE76=%.2f' % (hx(p_field), de76(p_field, rgb(DESIGN_RED))))
+chk('design: the OLD pale plate could not have produced the comp red',
+    de76(mul(rgb(union_plate), rgb(DESIGN_FILL)), rgb(DESIGN_RED)) > 20,
+    '%s dE76=%.2f' % (hx(mul(rgb(union_plate), rgb(DESIGN_FILL))),
+                      de76(mul(rgb(union_plate), rgb(DESIGN_FILL)), rgb(DESIGN_RED))))
+r_card, r_field = cr(p_card, rgb(ink)), cr(p_field, rgb(ink))
+chk('a11y: ink >= 4.25:1 over both pale crossings', min(r_card, r_field) >= 4.25,
+    '%.2f / %.2f:1' % (r_card, r_field))
+chk('a11y: ink is NOT AA-normal at 15px (documented cost, see plan section 3)',
+    min(r_card, r_field) < 4.5, '%.2f:1' % min(r_card, r_field))
+chk('a11y: cream over the pale plate is legible now, so the flip is a taste call',
+    cr(p_card, rgb('#fff2d9')) >= 3, '%.2f:1' % cr(p_card, rgb('#fff2d9')))
+# Tripwire, not an approval: the user accepted this in the Ask-31 ribbon vote. If a future
+# edit moves it, this fails and forces the decision to be re-read rather than silently kept.
+r_flame = cr(p_flame, rgb(ink))
+chk('a11y: KNOWN RISK ink over the flame crossing is ~1.74:1 (tripwire)',
+    abs(r_flame - 1.74) < 0.15, 'ink %.2f:1 | cream would be %.2f:1'
+    % (r_flame, cr(p_flame, rgb('#fff2d9'))))
+chk('a11y: the dark stroke paths make it worse still (tripwire)',
+    abs(cr(mul(rgb(flame_line), rgb(PLATE_LIGHT)), rgb(ink)) - 1.16) < 0.15,
+    'flame fills %s / %s' % (flame_fill, flame_line))
+notes.append('plate x multiply: %s on card, %s on field, %s on flame (%s)'
+             % (hx(p_card), hx(p_field), hx(p_flame), flame_fill))
+notes.append('ink: %.2f:1 card, %.2f:1 field, %.2f:1 flame | cream: %.2f / %.2f / %.2f'
+             % (r_card, r_field, r_flame, cr(p_card, rgb('#fff2d9')),
+                cr(p_field, rgb('#fff2d9')), cr(p_flame, rgb('#fff2d9'))))
 
 # ── 6. dark theme preserved verbatim ───────────────────────────────────────
 dbg = rule("html[data-theme='dark'] .about__badge-bg")
@@ -276,7 +309,7 @@ refs = dict(re.findall(r'(styles\.css|main\.js)\?v=(\d+)', HTML))
 # css/styles.css, bump it and update
 # this line -- a stale assertion is worse than none, and forgetting the bump is the classic
 # "the fix is in main and the browser still shows the old paint" bug on a no-build static site.
-chk('html: styles.css cache ref is v61 (Ask-31 texture/placement pass)', refs.get('styles.css') == '61', str(refs))
+chk('html: styles.css cache ref is v62 (Ask-31 + ribbon plate)', refs.get('styles.css') == '62', str(refs))
 chk('html: cache ref moved forward from the v59 base', int(refs.get('styles.css', 0)) > 59, str(refs))
 chk('html: main.js left at v24 (no JS in this change)', refs.get('main.js') == '24', str(refs))
 
@@ -366,6 +399,17 @@ ALLOW_DELTA = {
         '+   40.7 CSS px @1280). --step-y below is (t_i + 11) x 1.25, so the bottoms stay',
         '+   flush at top+height (inside the cream, never a floating tab) and only the',
         '+   silhouette moves: the container box is untouched, nothing else shifts. */',
+        '-  fill: #f9d7d7;',
+        '+  fill: #e4553d;',
+        '+  /* Ask-31 (user\'s call, 2026-12-20): the node stores #f9d7d7 + MULTIPLY -- kept in',
+        '+     assets/about/about-badge.svg untouched, that file is still the design truth for the',
+        '+     SHAPE -- but the comp RENDERS #e45430, and no #f9d7d7 multiply can reach it across the',
+        '+     backdrops this ribbon crosses (#f9c197 over the card, #f9ccb7 over the field; dE76 52 and',
+        '+     56). #e4553d under the same multiply reproduces the comp instead: #e44c2b over the card,',
+        '+     #e45134 over the field, dE76 3.6 / 2.9 from #e45430. See ABOUT-TEXTURE-PLAN.md section 3.',
+        '+     KNOWN COST, measured: where the ribbon crosses the flame (#9a3333 -> #8a110c) the ink',
+        '+     text drops to 1.74:1, and 1.16:1 on the #1a1717 strokes. It was 2.15:1 with the old',
+        '+     plate, so this is worse but not new; cream text would be 8.75:1 there instead. */',
         '-    ellipse at 50% 50%,',
         '+    ellipse closest-side at 50% 50%,',
         '-    rgba(245, 240, 224, 0) 78%',
@@ -373,7 +417,7 @@ ALLOW_DELTA = {
     ],
     'index.html': [
         '-  <link rel="stylesheet" href="./css/styles.css?v=60" />',
-        '+  <link rel="stylesheet" href="./css/styles.css?v=61" />',
+        '+  <link rel="stylesheet" href="./css/styles.css?v=62" />',
         '-    <!-- 10-column stepped cream horizon matching Figma nodes 2073:335..2074:349 -->',
         '+    <!-- 10-column stepped cream horizon, Figma nodes 2073:335..2074:349: double',
         '+         hump (peak s3, valley s7, tallest s10), amplitude 41px = design 32.5u x1.25 -->',
@@ -400,7 +444,7 @@ if _git('rev-parse', '--git-dir') and _git('rev-parse', 'dc31297:css/styles.css'
         # have nothing to do with the source. The exact sequence is pinned in section 10.
         _plus = [l for l in _chg if l[0] == '+']
         _cat = {'css/styles.css': ['closest-side', '245, 240, 224', 'NOT a monotone ramp'],
-                'index.html': ['--step-y', '0.867', 'styles.css?v=61', 'double']}[_f]
+                'index.html': ['--step-y', '0.867', 'styles.css?v=62', 'double']}[_f]
         _gone = [c for c in _cat if not any(c in l for l in _plus)]
         chk('%s: every contracted edit landed' % _f, not _gone,
             'absent: %s' % _gone if _gone else '%d added line(s)' % len(_plus))
